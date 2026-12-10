@@ -31,7 +31,8 @@ the leaders), and writes the verdict and plan. It takes about a minute and strea
 | Postgres | Supabase | `sessions`, `searches` (the record), `tracked`, `answers` (24 h shared cache), `counters` (rate limit + daily budget via the atomic `take()` function) |
 | Realtime | Supabase | The page subscribes to its check's `sessions` and `searches` rows; this is the whole live view |
 | Auth + RLS | Supabase | Magic-link sign-in. Anyone can read checks (ids are unguessable, links are shareable); founders manage only their own `tracked` rows |
-| Cron + pg_net + Vault | Supabase | Mondays 14:00 UTC, `private.recheck_tracked()` posts tracked domains to `/api/recheck`; its URL and secret are Vault secrets |
+| Cron + pg_net + Vault | Supabase | Mondays 14:00 UTC, `private.recheck_tracked()` posts tracked domains to `/api/recheck` (the Worker staggers them 90 s apart); its URL and secret are Vault secrets |
+| Edge Function `reports` | Supabase | Mondays 15:00 UTC, Cron calls it: one email per founder (Auth gives the address, Resend sends), logged in `report_runs`, one-click unsubscribe by token. `{"dry": true}` renders without sending |
 | Views | Supabase | `domain_history` (trend per domain), `brand_index` (who gets named per category, across all checks) |
 
 Google answers come through [webfetch](https://webfetch.run) (`format: ai_overview`).
@@ -49,6 +50,7 @@ src/sources.ts        the outside world: read the site, ask Google via webfetch,
 src/session.ts        the Durable Object that runs a check
 src/db.ts             every Supabase call the Worker makes
 src/database.types.ts generated: `bun run db:types`; do not edit
+supabase/functions/   Edge Functions (Deno): `reports`, the Monday email
 public/               the page: no framework, no build step. app.js renders; supa.js is all Supabase in the browser
 supabase/migrations/  the schema; one file per change, never edit one that has been applied
 ```
@@ -63,6 +65,7 @@ bun run dev           # wrangler dev, with secrets from .dev.vars (copy .dev.var
 bun run deploy        # wrangler deploy
 bun run db:push       # apply new migrations to the linked Supabase project
 bun run db:types      # regenerate src/database.types.ts after a schema change
+bunx supabase functions deploy reports --use-api --no-verify-jwt --yes
 ```
 
 Supabase CLI commands that change the hosted project need `--yes` in a non-interactive shell.

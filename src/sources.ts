@@ -62,7 +62,7 @@ const siteFromHtml = (html: string): Site => ({
 export const readSite = async (env: Env, url: string): Promise<Site> => {
   try {
     const html = await withTimeout(5000, async (signal) => {
-      const res = await fetch(url, { signal, redirect: 'follow', headers: { 'user-agent': 'Mozilla/5.0 (compatible; Shortlisted/1.0)', accept: 'text/html' } })
+      const res = await fetch(url, { signal, redirect: 'follow', headers: { 'user-agent': 'Mozilla/5.0 (compatible; Ghosted/1.0)', accept: 'text/html' } })
       return res.ok ? await res.text() : ''
     })
     const site = siteFromHtml(html)

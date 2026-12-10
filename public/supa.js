@@ -121,7 +121,7 @@ export async function latestCheck(domain, withinDays) {
   return data?.[0]?.id ?? null
 }
 
-// ── Live on Shortlisted: the newest checks, updated over Realtime as they run and finish ─────────────────────
+// ── Live on Ghosted: the newest checks, updated over Realtime as they run and finish ─────────────────────
 export async function watchRecent(el) {
   const client = await ready
   if (!client) return

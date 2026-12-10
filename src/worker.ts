@@ -1,4 +1,4 @@
-// Shortlisted: paste a startup's URL, see whether Google's AI recommends it, and who it recommends instead.
+// Ghosted: paste a startup's URL, see whether Google's AI recommends it, and who it recommends instead.
 // The Worker serves the page (static assets) and a small API; each check runs in its own Durable Object and records
 // itself in Supabase, which the page reads and watches directly.
 

@@ -4,14 +4,14 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light dark" />
-    <title>Shortlisted — are you on the AI's shortlist?</title>
-    <meta name="description" content="When customers ask Google's AI what to buy, it names a few companies. Paste your startup's site and see if you're one of them, who is instead, and what to do about it." />
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23111'/><path d='M9 16.5l4.5 4.5L23 11' stroke='%23ff5a36' stroke-width='3.5' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>" />
+    <title>Ghosted — is AI ghosting your startup?</title>
+    <meta name="description" content="When buyers ask Google's AI what to use, it names a few companies. Paste your startup's site: in a minute you'll know if AI is ghosting you, who it's seeing instead, and how to fix it." />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><text x='16' y='26' font-size='26' text-anchor='middle'>👻</text></svg>" />
     <link rel="stylesheet" href="/style.css" />
   </head>
   <body>
     <header class="top">
-      <a href="/" class="mark"><span class="tick" aria-hidden="true"></span>Shortlisted</a>
+      <a href="/" class="mark"><span class="ghostmark" aria-hidden="true">👻</span>Ghosted</a>
       <div class="top-r">
         <button id="share" class="ghost" hidden>Copy link</button>
         <span id="auth" hidden>
@@ -31,8 +31,8 @@
     <main id="landing" hidden>
       <section class="hero">
         <p class="kicker">For founders</p>
-        <h1>Are you on the AI's shortlist?</h1>
-        <p class="lede">When your customers ask Google's AI what to buy, it names a few companies. Paste your startup's site. In about a minute you'll see if you're one of them, who is instead, and the pages that decide it.</p>
+        <h1>Is AI ghosting your startup?</h1>
+        <p class="lede">When your buyers ask Google's AI what to use, it names a few companies. Paste your startup's site. In about a minute you'll know if you're one of them, who it's seeing instead, and how to stop getting ghosted.</p>
         <form id="go" class="go">
           <input id="url" name="url" type="text" inputmode="url" autocomplete="url" placeholder="yourstartup.com" aria-label="Your startup's website" required />
           <button type="submit">Check</button>
@@ -47,7 +47,7 @@
         <div class="mine-list"></div>
       </section>
       <section class="livenow" id="livenow" hidden>
-        <div class="ln-head"><h2><span class="pulse" aria-hidden="true"></span> Live on Shortlisted</h2><p class="hint">Startups being checked right now, and the latest results. Open one to watch.</p></div>
+        <div class="ln-head"><h2><span class="pulse" aria-hidden="true"></span> Live on Ghosted</h2><p class="hint">Startups being checked right now, and the latest results. Open one to watch.</p></div>
         <div class="ln-list" id="ln-list"></div>
       </section>
       <ol class="how">
@@ -115,7 +115,7 @@
 
       <section class="panel plan" id="plan">
         <div class="plan-col">
-          <h2 id="why-title">Why you're not on the shortlist</h2>
+          <h2 id="why-title">Why Google's AI is ghosting you</h2>
           <p class="hint">Read from the answers and the pages Google cited.</p>
           <ol class="why" id="why"></ol>
         </div>
@@ -141,7 +141,7 @@
 
       <section class="panel">
         <h2>Why them, not you</h2>
-        <p class="hint">Pages Google cited when it recommended your competitors and not you. Get on these, and you get on the shortlist.</p>
+        <p class="hint">Pages Google cited when it recommended your competitors and not you. Get on these, and you stop getting ghosted.</p>
         <ol class="gap" id="gap"></ol>
       </section>
 

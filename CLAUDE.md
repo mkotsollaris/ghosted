@@ -17,7 +17,7 @@ Every commit is visible to the world. Before you commit:
 
 ## What this is
 
-Shortlisted: paste a startup's URL, see whether Google's AI recommends it, who it names instead, and a plan to get
+Ghosted ("Is AI ghosting your startup?"): paste a startup's URL, see whether Google's AI recommends it, who it names instead, and a plan to get
 recommended. A check reads the site, asks Google the buyer questions in two rounds (US + Canada, then follow-ups about
 the leaders), and writes the verdict and plan. It takes about a minute and streams live.
 

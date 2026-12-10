@@ -1,4 +1,4 @@
-// Shortlisted — the pure part: everything the product SAYS is computed here, from plain data, so it is tested
+// Ghosted — the pure part: everything the product SAYS is computed here, from plain data, so it is tested
 // without a network, a model or a browser.
 //
 // A session is: a startup (from its URL), the questions its buyers ask Google, and Google's AI answer to each (per

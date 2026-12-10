@@ -331,7 +331,7 @@ h2 { font-size: 19px; letter-spacing: -0.02em; margin: 0 0 4px; font-weight: 750
 .board li.enter { animation: rise 0.45s ease both; }
 .board .c.bump { animation: bump 0.5s ease; display: inline-block; }
 
-/* Live on Shortlisted (landing) */
+/* Live on Ghosted (landing) */
 .livenow { margin: 34px 0 8px; }
 .ln-head h2 { display: flex; align-items: center; gap: 10px; }
 .ln-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
@@ -349,3 +349,7 @@ h2 { font-size: 19px; letter-spacing: -0.02em; margin: 0 0 4px; font-weight: 750
 .feed li.empty { display: block; border: 0; background: none; padding: 6px 2px; }
 .ln .st { display: block; }
 .ln.running .st { display: flex; }
+
+.ghostmark { font-size: 22px; line-height: 1; display: inline-block; animation: haunt 3.2s ease-in-out infinite; }
+@keyframes haunt { 50% { transform: translateY(-3px) rotate(-6deg); } }
+@media (prefers-reduced-motion: reduce) { .ghostmark { animation: none; } }

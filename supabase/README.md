@@ -1,6 +1,6 @@
 # Supabase
 
-The schema, auth settings and schedule for Shortlisted. See `../CLAUDE.md` for how the pieces fit.
+The schema, auth settings and schedule for Ghosted. See `../CLAUDE.md` for how the pieces fit.
 
 ## Set up a project
 

@@ -1,6 +1,6 @@
-# Shortlisted: one Worker serves the page and the API; a Durable Object runs each check; Workers AI reads the answers.
+# Ghosted: one Worker serves the page and the API; a Durable Object runs each check; Workers AI reads the answers.
 # Everything that is kept (checks, answers, cache, limits, sign-in, the weekly schedule) lives in Supabase.
-name = "supabase-builder"
+name = "ghosted"
 main = "src/worker.ts"
 compatibility_date = "2026-04-01"
 compatibility_flags = ["nodejs_compat"]

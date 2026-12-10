@@ -1,4 +1,4 @@
-// Shortlisted: the page. No framework: the check's rows come from Supabase (one read, then Realtime), are folded into
+// Ghosted: the page. No framework: the check's rows come from Supabase (one read, then Realtime), are folded into
 // one snapshot, and every section is redrawn from it.
 
 import { history, initSupabase, isTracked, latestCheck, onAuth, renderHistory, renderMine, setTracked, watchRecent, watchSession } from './supa.js'
@@ -161,7 +161,7 @@ function render(s) {
       return s.url
     }
   })()
-  document.title = `${p?.company || host} — Shortlisted`
+  document.title = `${p?.company || host} — Ghosted`
   $('phase').className = `phase ${s.phase === 'done' ? 'done' : s.phase === 'error' ? 'error' : ''}`
   const settled = s.searches.filter((x) => x.status !== 'queued' && x.status !== 'running').length
   const took = s.finishedAt ? ` in ${Math.max(1, Math.round((Date.parse(s.finishedAt) - Date.parse(s.createdAt)) / 1000))} s` : ''
@@ -187,7 +187,7 @@ function render(s) {
     const name = esc(p.company)
     $('verdict-big').innerHTML =
       r.recommended === 0
-        ? `Google's AI recommended <em>${name}</em> in <em>0</em> of ${r.answered} answers.`
+        ? `Google's AI ghosted <em>${name}</em> in all ${r.answered} answers.`
         : `Google's AI recommended <em>${name}</em> in <em>${r.recommended}</em> of ${r.answered} answers.`
     const leader = r.brands.find((b) => !b.you)
     const parts = []
@@ -250,7 +250,7 @@ function renderBoard(r, p) {
   if (!you && p) {
     const li = old.get('__missing') ?? Object.assign(document.createElement('li'), { className: 'missing' })
     li.dataset.k = '__missing'
-    li.innerHTML = `<span class="n">—</span><span>${esc(p.company)}: not named yet</span>`
+    li.innerHTML = `<span class="n">—</span><span>👻 ${esc(p.company)}: ghosted so far</span>`
     next.push(li)
   }
   el.replaceChildren(...next)
@@ -272,7 +272,7 @@ function renderPlan(s) {
   const r = s.report
   const a = s.advice
   const leader = r?.brands.find((b) => !b.you)
-  $('why-title').textContent = !r || !r.rank ? 'Why you’re not on the shortlist' : r.rank === 1 ? 'Why you lead, and where you’re exposed' : `Why ${leader ? leader.name : 'others'} beat${leader ? 's' : ''} you`
+  $('why-title').textContent = !r || !r.rank ? 'Why Google’s AI is ghosting you' : r.rank === 1 ? 'Why you lead, and where you’re exposed' : `Why ${leader ? leader.name : 'others'} beat${leader ? 's' : ''} you`
   if (!a) {
     const finished = s.phase === 'done' || s.phase === 'error'
     if (finished) {
@@ -588,7 +588,7 @@ function moments(s) {
     if (newest?.answer?.present) {
       const names = newest.answer.brands.slice(0, 3)
       const youIn = newest.answer.brands.some((b) => isYou(b, p))
-      line = `${FLAG[newest.country] || ''} “${esc(newest.query)}”: ${names.length ? `named ${names.map((n) => (isYou(n, p) ? `<b>${esc(n)}</b>` : esc(n))).join(', ')}${newest.answer.brands.length > 3 ? ' and more' : ''}` : 'named no one'}${youIn ? '.' : p ? `. Not ${esc(p.company)}.` : '.'}`
+      line = `${FLAG[newest.country] || ''} “${esc(newest.query)}”: ${names.length ? `named ${names.map((n) => (isYou(n, p) ? `<b>${esc(n)}</b>` : esc(n))).join(', ')}${newest.answer.brands.length > 3 ? ' and more' : ''}` : 'named no one'}${youIn ? '.' : p ? `. ${esc(p.company)}: ghosted 👻` : '.'}`
     } else if (p && s.searches.length) line = `Asking Google ${s.searches.length} questions from real browsers in 🇺🇸 and 🇨🇦…`
     else line = 'Reading your homepage…'
   }
@@ -608,7 +608,7 @@ function moments(s) {
     const old = before.get(x.id)
     if (x.status === 'queued' || x.status === 'running' || (old && old !== 'queued' && old !== 'running')) continue
     if (x.answer?.brands?.some((b) => isYou(b, p))) {
-      toast(`${FLAG[x.country] || ''} Google named ${p.company}!`, `“${x.query}”`, 'you')
+      toast(`${FLAG[x.country] || ''} Not ghosted: Google named ${p.company}!`, `“${x.query}”`, 'you')
       confetti()
     }
   }

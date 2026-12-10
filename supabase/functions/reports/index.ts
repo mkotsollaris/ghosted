@@ -69,17 +69,17 @@ function render(lines: Line[], unsubscribeUrl: string) {
     .join('')
   const html = `<!doctype html><html><body style="margin:0;background:#f7f6f2"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:32px 16px">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#fff;border-radius:18px;padding:28px;font:15px/1.5 -apple-system,system-ui,'Segoe UI',sans-serif;color:#1a1916">
-      <tr><td><p style="margin:0;font-weight:800;font-size:15px">Shortlisted</p>
-      <h1 style="margin:14px 0 4px;font-size:24px;letter-spacing:-.02em">Does Google's AI recommend you this week?</h1>
+      <tr><td><p style="margin:0;font-weight:800;font-size:15px">👻 Ghosted</p>
+      <h1 style="margin:14px 0 4px;font-size:24px;letter-spacing:-.02em">Is Google's AI still ghosting you?</h1>
       <p style="margin:0 0 8px;color:#6b6a66">We asked Google your buyers' questions again on Monday.</p></td></tr>
       ${rows}
       <tr><td style="padding-top:22px;border-top:1px solid #e6e4dd;color:#9a9890;font-size:12.5px">
-        You get this because you track these startups on <a href="${esc(site)}" style="color:#9a9890">Shortlisted</a>. Google's AI answers are provided by <a href="https://webfetch.run" style="color:#9a9890">webfetch.run</a>.
+        You get this because you track these startups on <a href="${esc(site)}" style="color:#9a9890">Ghosted</a>. Google's AI answers are provided by <a href="https://webfetch.run" style="color:#9a9890">webfetch.run</a>.
         <a href="${esc(unsubscribeUrl)}" style="color:#9a9890">Stop these emails</a>.
       </td></tr>
     </table></td></tr></table></body></html>`
   const text = [
-    "Does Google's AI recommend you this week?",
+    "Is Google's AI still ghosting you?",
     '',
     ...lines.map(({ domain, now, move }) =>
       now ? `${now.company || domain}: named in ${now.recommended ?? 0} of ${now.answered ?? 0} answers${now.rank ? `, #${now.rank}` : ''}.${move ? ` This week's move: ${move.title}.` : ''} ${site}/s/${now.id}` : `${domain}: no finished check yet.`,
@@ -156,9 +156,9 @@ async function send(dry: boolean) {
 }
 
 async function unsubscribe(token: string) {
-  if (!/^[0-9a-f-]{36}$/i.test(token)) return page('That link is not valid', 'It may have been cut off. Sign in on Shortlisted to change your emails.', 400)
+  if (!/^[0-9a-f-]{36}$/i.test(token)) return page('That link is not valid', 'It may have been cut off. Sign in on Ghosted to change your emails.', 400)
   const { data: row } = await db.from('tracked').select('user_id').eq('unsubscribe_token', token).maybeSingle()
-  if (!row) return page('That link is not valid', 'Sign in on Shortlisted to change your emails.', 404)
+  if (!row) return page('That link is not valid', 'Sign in on Ghosted to change your emails.', 404)
   await db.from('tracked').update({ weekly_email: false }).eq('user_id', row.user_id)
   return page('You’re unsubscribed', `No more Monday reports. Your startups are still tracked: <a href="${esc(env('SITE_URL'))}">turn the emails back on</a> any time.`)
 }

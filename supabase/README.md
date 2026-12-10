@@ -8,9 +8,11 @@ The schema, auth settings and schedule for Ghosted. See `../CLAUDE.md` for how t
 supabase link --project-ref <ref>
 supabase db push --remote --yes
 
-# Auth redirects point at wherever the Worker is served:
+# Auth redirects point at wherever the Worker is served; sign-in email goes through Resend SMTP:
 SHORTLISTED_SITE_URL=https://<your-worker-host> \
 SHORTLISTED_REDIRECT_URL='https://<your-worker-host>/**' \
+GHOSTED_EMAIL_FROM=<sender@your-verified-domain> \
+RESEND_API_KEY=<a sending-only Resend key> \
 supabase config push --remote --yes
 ```
 

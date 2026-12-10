@@ -16,10 +16,10 @@ const newId = () => {
   return [...bytes].map((b) => 'abcdefghijkmnpqrstuvwxyz23456789'[b % 32]).join('')
 }
 
-/** Start a check in its own Durable Object; it returns once the check's row exists in Supabase. */
-const startSession = async (env: Env, target: URL): Promise<string> => {
+/** Start a check in its own Durable Object (now, or after `delayMs`); it returns once the check's row exists. */
+const startSession = async (env: Env, target: URL, delayMs = 0): Promise<string> => {
   const id = newId()
-  await env.SESSIONS.get(env.SESSIONS.idFromName(id)).fetch('https://session/start', { method: 'POST', body: JSON.stringify({ id, url: target.toString() }) })
+  await env.SESSIONS.get(env.SESSIONS.idFromName(id)).fetch('https://session/start', { method: 'POST', body: JSON.stringify({ id, url: target.toString(), delayMs }) })
   return id
 }
 
@@ -60,7 +60,8 @@ export default {
       if (!same(req.headers.get('authorization')?.replace(/^Bearer /, '') ?? '', env.RECHECK_SECRET ?? '')) return json({ error: 'unauthorized' }, 401)
       const { domains } = (await req.json().catch(() => ({}))) as { domains?: string[] }
       const targets = (domains ?? []).slice(0, 25).map((d) => normalizeUrl(d)).filter((t): t is URL => !!t)
-      ctx.waitUntil(Promise.allSettled(targets.map((t) => startSession(env, t))))
+      // Staggered, 90 s apart: each check asks ~13 Google questions, and 25 at once would be ~250 at once.
+      ctx.waitUntil(Promise.allSettled(targets.map((t, i) => startSession(env, t, i * 90_000))))
       return json({ started: targets.length })
     }
 

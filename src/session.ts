@@ -73,13 +73,13 @@ export class Session {
   async fetch(req: Request): Promise<Response> {
     const url = new URL(req.url)
     if (url.pathname === '/start' && req.method === 'POST') {
-      const { id, url: target } = (await req.json()) as { id: string; url: string }
+      const { id, url: target, delayMs = 0 } = (await req.json()) as { id: string; url: string; delayMs?: number }
       if (!(await this.load())) {
         this.state = { id, url: target, createdAt: new Date().toISOString(), phase: 'reading', searches: [] }
         await this.ctx.storage.put('state', this.state)
         // The row exists before the page opens, so the page's first read finds it.
         await this.persist()
-        await this.ctx.storage.setAlarm(Date.now())
+        await this.ctx.storage.setAlarm(Date.now() + Math.max(0, Math.min(delayMs, 3_600_000)))
       }
       return Response.json({ id })
     }

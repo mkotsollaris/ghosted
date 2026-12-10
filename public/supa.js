@@ -132,7 +132,7 @@ function wireAuth() {
 
 export function openSignin(why) {
   $('signin').hidden = false
-  $('signin-why').textContent = why || 'Save the startups you check and get them re-checked every Monday.'
+  $('signin-why').textContent = why || 'Track your startups: every Monday we ask Google again and email you how its AI sees you.'
   $('signin-msg').textContent = ''
   $('signin-email').focus()
 }
@@ -154,7 +154,7 @@ export async function isTracked(domain) {
 export async function setTracked(domain, on) {
   if (!sb) return false
   if (!user) {
-    openSignin(`Sign in to track ${domain}: it gets re-checked every Monday, and you see the trend here.`)
+    openSignin(`Sign in to track ${domain}: every Monday we ask Google again and email you whether its AI recommends you, and what to do next.`)
     return false
   }
   const { error } = on ? await sb.from('tracked').insert({ domain }) : await sb.from('tracked').delete().eq('domain', domain)
@@ -204,10 +204,21 @@ export async function renderMine(el) {
     el.hidden = true
     return
   }
-  const { data: tracked } = await sb.from('tracked').select('domain,created_at').order('created_at', { ascending: false })
+  const { data: tracked } = await sb.from('tracked').select('domain,created_at,weekly_email').order('created_at', { ascending: false })
   if (!tracked?.length) {
     el.hidden = true
     return
+  }
+  // The Monday email is one switch per founder (stored on each tracked row, so it follows new ones too).
+  const box = $('mail-on')
+  box.checked = tracked.some((t) => t.weekly_email)
+  $('mail-to').textContent = `to ${user.email}`
+  $('mail-opt').hidden = false
+  box.onchange = async () => {
+    box.disabled = true
+    const { error } = await sb.from('tracked').update({ weekly_email: box.checked }).eq('user_id', user.id)
+    if (error) box.checked = !box.checked
+    box.disabled = false
   }
   const { data: latest } = await sb
     .from('domain_history')

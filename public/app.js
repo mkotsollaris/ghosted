@@ -129,8 +129,12 @@ function openSession(id) {
 // with its "| Brand" tail; say it once.
 function subtitle(p) {
   const strip = (t) => String(t || '').replace(new RegExp(`\\s*[|·–—-]\\s*${reEsc(p.company)}\\s*$`, 'i'), '').trim()
-  const one = strip(p.oneLiner)
-  const cat = strip(p.category)
+  // A "best X for Y" search is a buyer's question, not a description of the company.
+  const qs = new Set((p.questions || []).map((q) => q.toLowerCase()))
+  const real = (t) => (t && !qs.has(t.toLowerCase()) && !/^(best|top)\s/i.test(t) ? t : '')
+  const one = real(strip(p.oneLiner)) || (strip(p.category) ? '' : strip(p.site?.description).slice(0, 120))
+  const cat = real(strip(p.category))
+  if (!one && !cat) return strip(p.site?.description).slice(0, 120) || p.domain
   const a = one.toLowerCase()
   const b = cat.toLowerCase()
   if (!one || a === p.company.toLowerCase()) return cat

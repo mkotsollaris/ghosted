@@ -7,6 +7,8 @@ import { domainFor, iconHtml } from './brand.js'
 import { history, initSupabase, isTracked, latestCheck, onAuth, renderHistory, renderMine, setTracked, watchRecent, watchSession } from './supa.js'
 
 const $ = (id) => document.getElementById(id)
+let orbit = null
+let mascot = null
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
 const FLAG = { US: '🇺🇸', CA: '🇨🇦' }
 
@@ -66,6 +68,11 @@ function showLanding() {
 // ── Live session ────────────────────────────────────────────────────────────────────────────────────────────
 function openSession(id) {
   $('session').hidden = false
+  // Until the first snapshot lands: a skeleton, and the sun already burning, instead of blank boxes.
+  $('session').classList.add('booting')
+  $('phase-text').textContent = 'Opening the check…'
+  $('verdict-big').textContent = 'Loading the results…'
+  orbit ??= createOrbit($('orbit'))
   const share = $('share')
   share.hidden = false
   share.addEventListener('click', async () => {
@@ -105,6 +112,10 @@ function openSession(id) {
       return
     }
     render(snap)
+    if ($('session').classList.contains('booting')) {
+      $('session').classList.remove('booting')
+      $('session').classList.add('arrived')
+    }
     if (!domain) {
       try {
         domain = new URL(snap.url).hostname.replace(/^www\./, '').toLowerCase()
@@ -145,8 +156,6 @@ function subtitle(p) {
   return `${one} · ${cat}`
 }
 
-let orbit = null
-let mascot = null
 
 const PHASE = {
   reading: 'Reading the site…',

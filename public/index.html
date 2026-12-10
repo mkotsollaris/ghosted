@@ -32,13 +32,32 @@
       <section class="hero">
         <p class="kicker">For founders</p>
         <h1>Is AI ghosting your startup?</h1>
-        <p class="lede">When your buyers ask Google's AI what to use, it names a few companies. Paste your startup's site. In about a minute you'll know if you're one of them, who it's seeing instead, and how to stop getting ghosted.</p>
+        <p class="lede">Your buyers now ask Google's AI <i>"what's the best tool for…"</i>, and it answers with a handful of names. If yours isn't one of them, you don't exist to that buyer. <b>Ghosted checks whether Google's AI recommends your startup, who it recommends instead, and exactly which pages to change so it starts naming you.</b></p>
         <form id="go" class="go">
           <input id="url" name="url" type="text" inputmode="url" autocomplete="url" placeholder="yourstartup.com" aria-label="Your startup's website" required />
           <button type="submit">Check</button>
         </form>
         <p id="go-error" class="error" hidden></p>
         <p class="try">Try <button class="chip" data-url="ramp.com"><img src="https://www.google.com/s2/favicons?domain=ramp.com&sz=64" alt="">ramp.com</button> <button class="chip" data-url="wealthsimple.com"><img src="https://www.google.com/s2/favicons?domain=wealthsimple.com&sz=64" alt="">wealthsimple.com</button> <button class="chip" data-url="linear.app"><img src="https://www.google.com/s2/favicons?domain=linear.app&sz=64" alt="">linear.app</button></p>
+      </section>
+      <section class="vision" aria-label="Why this matters">
+        <div class="v-col">
+          <p class="v-k">Search used to be</p>
+          <p class="v-big">10 blue links</p>
+          <p class="v-s">Rank #7 and buyers still see you, scroll, and maybe click.</p>
+        </div>
+        <div class="v-arrow" aria-hidden="true">→</div>
+        <div class="v-col now">
+          <p class="v-k">Now it's</p>
+          <p class="v-big">One AI answer</p>
+          <p class="v-s">Google's AI names 3 to 5 companies. Everyone else is <b>ghosted</b>: invisible, with no idea why.</p>
+        </div>
+        <div class="v-arrow" aria-hidden="true">→</div>
+        <div class="v-col">
+          <p class="v-k">Ghosted shows you</p>
+          <p class="v-big">If it names you</p>
+          <p class="v-s">We ask Google's AI your buyers' real questions from real browsers, then show who wins and how to get in.</p>
+        </div>
       </section>
       <section id="mine" class="mine" hidden>
         <h2>Your startups</h2>
@@ -51,9 +70,9 @@
         <div class="ln-list" id="ln-list"></div>
       </section>
       <ol class="how">
-        <li><b>We read your site</b> and work out what you sell and who buys it.</li>
-        <li><b>We ask Google</b> the questions your buyers ask, in the US and Canada, all at once.</li>
-        <li><b>We go deeper</b>: who Google lists as the leaders' alternatives, and how it compares them.</li>
+        <li><b>We read your site</b> and work out what you sell and the questions your buyers type into Google.</li>
+        <li><b>We ask Google's AI</b> those questions live, from real browsers in the US and Canada, and record every company it names and every page it cites.</li>
+        <li><b>You get a scorecard and a plan</b>: how often you're named, who's named instead, the exact pages that put them there, and what to change. Track it and we re-check every Monday.</li>
       </ol>
     </main>
 
@@ -62,6 +81,7 @@
         <p class="phase" id="phase"><span class="pulse" aria-hidden="true"></span><span id="phase-text">Reading the site…</span></p>
         <h1 id="company">&nbsp;</h1>
         <p class="lede" id="oneliner">&nbsp;</p>
+        <p class="explain" id="explain"><b>What you're looking at:</b> <span id="explain-text">We're reading the site to work out what its buyers search for.</span></p>
         <div class="who-actions">
           <button id="track" class="track" hidden><span class="dot"></span><span id="track-text">Track weekly</span></button>
           <button id="rerun" class="track" hidden>↻ Run it again, live</button>
@@ -78,8 +98,8 @@
 
       <section class="orbit-wrap">
         <div class="orbit-head">
-          <h2>Google's AI solar system</h2>
-          <p>The sun is Google's AI. The bigger and closer the planet, the more often it recommends that company. <span class="you-dot"></span> is you. Hover a planet to see who it's named with.</p>
+          <h2>Who orbits Google's AI</h2>
+          <p><b>Closer and bigger = recommended more often.</b> <span class="you-dot"></span> is you. <span id="orbit-take"></span></p>
         </div>
         <canvas id="orbit" role="img" aria-label="Companies orbiting Google's AI, closer the more often they were recommended"></canvas>
       </section>
@@ -115,7 +135,7 @@
 
       <section class="panel hist" id="history" hidden>
         <div class="hist-head">
-          <div><h2>Every check of this site</h2><p class="hint hist-delta"></p></div>
+          <div><h2>Progress over time</h2><p class="hint hist-delta"></p></div>
           <p class="hint">Answers that named you, per check. Saved in Supabase.</p>
         </div>
         <div class="hist-bars"></div>

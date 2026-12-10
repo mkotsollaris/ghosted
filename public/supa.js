@@ -122,19 +122,23 @@ export async function latestCheck(domain, withinDays) {
 }
 
 // ── Live on Ghosted: the newest checks, updated over Realtime as they run and finish ─────────────────────
+const PINNED = 'supabase.com'
 export async function watchRecent(el) {
   const client = await ready
   if (!client) return
   const COLS = 'id,domain,company,phase,recommended,answered,rank,created_at,updated_at'
   const rows = new Map()
   const paint = () => {
-    const list = [...rows.values()].filter((r) => r.phase !== 'error').sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at)).slice(0, 8)
+    // Supabase is pinned first: its newest finished check (or a run in progress), then everyone else, newest first.
+    const all = [...rows.values()].filter((r) => r.phase !== 'error').sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
+    const pin = all.find((r) => r.domain === PINNED && r.phase !== 'done') ?? all.find((r) => r.domain === PINNED)
+    const list = (pin ? [pin, ...all.filter((r) => r.domain !== PINNED)] : all).slice(0, 8)
     el.hidden = !list.length
     el.querySelector('.ln-list').innerHTML = list
       .map((r) => {
         const running = r.phase !== 'done'
         const st = running ? 'checking now…' : r.answered ? `named in <em>${r.recommended ?? 0} of ${r.answered}</em>${r.rank ? ` · #${r.rank}` : ''}` : 'no AI answers'
-        return `<a class="ln ${running ? 'running' : ''}" href="/s/${esc(r.id)}"><img class="fav" src="https://www.google.com/s2/favicons?domain=${encodeURIComponent(r.domain)}&sz=64" alt="" loading="lazy"><b>${esc(r.company || r.domain)}</b><span class="dom">${esc(r.domain)} · ${esc(day(r.created_at))}</span><span class="st">${st}</span></a>`
+        return `<a class="ln ${running ? 'running' : ''}${r === pin ? ' pinned' : ''}" href="/s/${esc(r.id)}"><img class="fav" src="https://www.google.com/s2/favicons?domain=${encodeURIComponent(r.domain)}&sz=64" alt="" loading="lazy"><b>${esc(r.company || r.domain)}</b><span class="dom">${esc(r.domain)} · ${esc(day(r.created_at))}</span><span class="st">${st}</span></a>`
       })
       .join('')
   }
@@ -149,6 +153,8 @@ export async function watchRecent(el) {
     .subscribe()
   const { data } = await client.from('sessions').select(COLS).neq('phase', 'error').order('created_at', { ascending: false }).limit(8)
   for (const r of data ?? []) if (!rows.has(r.id)) rows.set(r.id, r)
+  const { data: pinned } = await client.from('sessions').select(COLS).eq('domain', PINNED).eq('phase', 'done').order('created_at', { ascending: false }).limit(1)
+  for (const r of pinned ?? []) if (!rows.has(r.id)) rows.set(r.id, r)
   paint()
 }
 
@@ -218,14 +224,16 @@ export function renderHistory(el, rows, currentId) {
   const ordered = [...rows].reverse()
   const now = rows.find((r) => r.id === currentId) ?? rows[0]
   const before = rows.find((r) => r.id !== now.id && new Date(r.created_at) < new Date(now.created_at))
-  let delta = 'The first check of this site. Track it, and every Monday adds a bar here.'
+  // One check is not a trend: a slim line that says what this panel becomes, instead of a chart with one bar.
+  el.classList.toggle('single', rows.length < 2)
+  let delta = '📈 This is the first check. Track it and we re-check every Monday, so you can see your changes move Google’s AI.'
   if (before) {
     const d = (now.recommended ?? 0) - (before.recommended ?? 0)
     delta =
       d > 0
-        ? `Up ${d} since ${day(before.created_at)}: ${before.recommended} → ${now.recommended} answers.`
+        ? `▲ +${d} since ${day(before.created_at)}: named in ${before.recommended} → ${now.recommended} answers.`
         : d < 0
-          ? `Down ${-d} since ${day(before.created_at)}: ${before.recommended} → ${now.recommended} answers.`
+          ? `▼ −${-d} since ${day(before.created_at)}: named in ${before.recommended} → ${now.recommended} answers.`
           : `No change since ${day(before.created_at)}: still ${now.recommended} of ${now.answered}.`
   }
   el.querySelector('.hist-delta').textContent = delta

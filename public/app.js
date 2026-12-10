@@ -206,7 +206,16 @@ function render(s) {
 
   renderPlan(s)
   renderBoard(r, p)
+  if (p) {
+    const qs = new Set(s.searches.map((x) => x.query)).size
+    $('explain-text').textContent = `We asked Google's AI ${qs} questions that buyers of ${p.category || 'this kind of product'} actually search, live from real browsers in the US and Canada, and recorded every company it recommended. Below: how often ${p.company} was named, who was named instead, the pages Google cited to pick them, and a plan to get recommended.`
+  }
   ;(orbit ??= createOrbit($('orbit'))).update(r, p)
+  {
+    const lead = r?.brands?.[0]
+    const me = r?.brands?.find((b) => b.you)
+    $('orbit-take').textContent = !lead ? '' : me === lead ? `You're the closest: #1 of ${r.brands.length}.` : `${lead.name} is closest.${me ? ` You're #${r.rank} of ${r.brands.length}.` : p ? ` ${p.company} isn't in orbit yet 👻` : ''}`
+  }
   ;(mascot ??= createMascot()).update(s)
   renderGap(r)
   renderQuestions(s)

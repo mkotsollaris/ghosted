@@ -9,7 +9,8 @@ import { domainFor, iconFor } from './brand.js'
 const TAU = Math.PI * 2
 const GOLDEN = Math.PI * (3 - Math.sqrt(5))
 const YOU = '#ff5a36'
-const MAX_NODES = 18
+const MAX_NODES = 12
+const G = iconFor('google.com')
 // Planet colours, spread around the wheel and kept clear of "you" orange.
 const HUES = [205, 265, 165, 45, 320, 140, 188, 290, 228, 95, 345, 178, 250, 60]
 const hueOf = (key) => {
@@ -51,10 +52,10 @@ export function createOrbit(canvas) {
   // Geometry: elliptical rings, wide on a wide screen.
   const geo = () => {
     const cx = W / 2
-    const cy = H / 2 + 14
-    const ryOut = H / 2 - 66
+    const cy = H / 2
+    const ryOut = H / 2 - 42
     const ryIn = Math.min(70, ryOut * 0.38)
-    const k = Math.max(1, Math.min(2.3, (W / 2 - 96) / ryOut))
+    const k = Math.max(1, Math.min(3.6, (W / 2 - 110) / ryOut))
     return { cx, cy, ryIn, ryOut, k }
   }
   const place = (n, g) => {
@@ -238,11 +239,18 @@ export function createOrbit(canvas) {
     ctx.arc(g.cx, g.cy, 30, 0, TAU)
     ctx.fill()
     ctx.shadowBlur = 0
+    // Google's own G at the heart of the sun, the way every planet wears its brand; a letter until it loads.
+    ctx.fillStyle = '#fff'
+    ctx.beginPath()
+    ctx.arc(g.cx, g.cy, 21, 0, TAU)
+    ctx.fill()
     ctx.textAlign = 'center'
-    ctx.font = '800 10.5px ui-sans-serif, -apple-system, system-ui, sans-serif'
-    ctx.fillStyle = '#5a2008'
-    ctx.fillText("GOOGLE'S", g.cx, g.cy - 1)
-    ctx.fillText('AI', g.cx, g.cy + 11)
+    if (G.ok) ctx.drawImage(G.img, g.cx - 14, g.cy - 14, 28, 28)
+    else {
+      ctx.font = '800 22px ui-sans-serif, -apple-system, system-ui, sans-serif'
+      ctx.fillStyle = '#ff7a2f'
+      ctx.fillText('G', g.cx, g.cy + 8)
+    }
 
     // Companies, smallest first so the leaders sit on top.
     for (const { k, n, p } of list.sort((a, b) => a.n.close - b.n.close)) {
@@ -267,14 +275,6 @@ export function createOrbit(canvas) {
       ctx.fillText(label, p.x, ly)
     }
     ctx.globalAlpha = 1
-
-    // Legend, in the corner where no planet orbits: the dashed ring is the shortlist.
-    ctx.font = '650 10px ui-monospace, SFMono-Regular, Menlo, monospace'
-    ctx.textAlign = 'right'
-    ctx.fillStyle = 'rgba(255,140,110,0.85)'
-    ctx.fillText('- - -  INSIDE = THE SHORTLIST', W - 18, 24)
-    ctx.fillStyle = 'rgba(255,255,255,0.4)'
-    ctx.fillText('OUTER EDGE = BARELY NAMED', W - 18, 40)
 
     // You, ghosted: outside the orbit, bobbing.
     if (ghosted) {

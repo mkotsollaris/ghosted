@@ -32,6 +32,7 @@ export function createOrbit(canvas, opts = {}) {
   let slots = 0
   let spin = 0
   let hover = null
+  let picked = null
   let W = 0
   let H = 0
   let last = performance.now()
@@ -92,24 +93,39 @@ export function createOrbit(canvas, opts = {}) {
     if (reduce) for (const n of nodes.values()) Object.assign(n, { r: n.tr, size: n.tsize, pop: 0 })
   }
 
-  canvas.addEventListener('mousemove', (e) => {
-    const box = canvas.getBoundingClientRect()
-    const mx = e.clientX - box.left
-    const my = e.clientY - box.top
+  // Which planet is under a point (canvas coordinates), if any.
+  const hit = (mx, my) => {
     const g = geo()
-    hover = null
+    let key = null
     let best = 26
     for (const [k, n] of nodes) {
       const p = place(n, g)
       const d = Math.hypot(p.x - mx, p.y - my)
       if (d < Math.max(best, n.size + 6)) {
         best = d
-        hover = k
+        key = k
       }
     }
+    return key
+  }
+  const local = (e) => {
+    const box = canvas.getBoundingClientRect()
+    return [e.clientX - box.left, e.clientY - box.top]
+  }
+  canvas.addEventListener('mousemove', (e) => {
+    hover = hit(...local(e))
     canvas.style.cursor = hover ? 'pointer' : 'default'
   })
   canvas.addEventListener('mouseleave', () => (hover = null))
+  // A click picks a planet: it stays lit and the page shows its card. A click on empty space clears it.
+  canvas.addEventListener('click', (e) => {
+    const k = hit(...local(e))
+    picked = k
+    if (k) {
+      const p = place(nodes.get(k), geo())
+      opts.onPick?.(k, { x: p.x, y: p.y, w: W, h: H })
+    } else opts.onPick?.(null)
+  })
 
   function frame(now) {
     const dt = Math.min(64, now - last)
@@ -128,6 +144,7 @@ export function createOrbit(canvas, opts = {}) {
   }
 
   function draw() {
+    const focus = hover ?? picked
     const g = geo()
     ctx.clearRect(0, 0, W, H)
 
@@ -185,11 +202,11 @@ export function createOrbit(canvas, opts = {}) {
       ctx.stroke()
     }
 
-    // Who a hovered company is named alongside.
-    if (hover) {
+    // Who a focused company is named alongside.
+    if (focus) {
       const max = Math.max(1, ...edges.map((e) => e.weight))
       for (const e of edges) {
-        if (e.a !== hover && e.b !== hover) continue
+        if (e.a !== focus && e.b !== focus) continue
         const A = list.find((x) => x.k === e.a)
         const B = list.find((x) => x.k === e.b)
         if (!A || !B) continue
@@ -256,7 +273,7 @@ export function createOrbit(canvas, opts = {}) {
 
     // Companies, smallest first so the leaders sit on top.
     for (const { k, n, p } of list.sort((a, b) => a.n.close - b.n.close)) {
-      const lit = hover ? hover === k || edges.some((e) => (e.a === hover && e.b === k) || (e.b === hover && e.a === k)) : true
+      const lit = focus ? focus === k || edges.some((e) => (e.a === focus && e.b === k) || (e.b === focus && e.a === k)) : true
       ctx.globalAlpha = lit ? 1 : 0.28
       if (n.pop > 0) {
         ctx.strokeStyle = n.you ? `rgba(255,90,54,${n.pop})` : `rgba(255,255,255,${n.pop * 0.8})`
@@ -305,7 +322,7 @@ export function createOrbit(canvas, opts = {}) {
     }
 
     // Tooltip.
-    if (hover) {
+    if (hover && hover !== picked) {
       const it = list.find((x) => x.k === hover)
       if (it) {
         const mates = edges
@@ -396,5 +413,5 @@ export function createOrbit(canvas, opts = {}) {
   }
 
   requestAnimationFrame(frame)
-  return { update }
+  return { update, unpick: () => (picked = null) }
 }

@@ -7,7 +7,7 @@
     <title>Ghosted — is AI ghosting your startup?</title>
     <meta name="description" content="When buyers ask Google's AI what to use, it names a few companies. Paste your startup's site: in a minute you'll know if AI is ghosting you, who it's seeing instead, and how to fix it." />
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><text x='16' y='26' font-size='26' text-anchor='middle'>👻</text></svg>" />
-    <link rel="stylesheet" href="/style.css" />
+    <link rel="stylesheet" href="/style.css?v=20261210b" />
   </head>
   <body>
     <header class="top">
@@ -105,8 +105,9 @@
       <section class="orbit-wrap">
         <div class="orbit-head">
           <h2>Who orbits Google's AI</h2>
-          <p><b>Closer and bigger = recommended more often.</b> <span class="you-dot"></span> is you. <span id="orbit-take"></span></p>
+          <p><b>Closer and bigger = recommended more often.</b> <span class="you-dot"></span> is you. Click a planet for its story. <span id="orbit-take"></span></p>
         </div>
+        <div class="pick" id="pick" hidden role="dialog" aria-label="Company details"></div>
         <canvas id="orbit" role="img" aria-label="Companies orbiting Google's AI, closer the more often they were recommended"></canvas>
       </section>
 
@@ -192,6 +193,6 @@
 
     <div class="toasts" id="toasts" aria-live="polite"></div>
     <footer class="foot">Google's AI answers are provided by <a href="https://webfetch.run" rel="noopener">webfetch.run</a>, captured live. Every check is kept in <a href="https://supabase.com" rel="noopener">Supabase</a>.</footer>
-    <script src="/app.js" type="module"></script>
+    <script src="/app.js?v=20261210b" type="module"></script>
   </body>
 </html>

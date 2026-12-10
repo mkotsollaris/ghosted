@@ -8,6 +8,8 @@ import { history, initSupabase, isTracked, latestCheck, onAuth, renderHistory, r
 
 const $ = (id) => document.getElementById(id)
 let orbit = null
+let snapNow = null
+let picking = null
 let mascot = null
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
 const FLAG = { US: '🇺🇸', CA: '🇨🇦' }
@@ -35,6 +37,57 @@ async function heroOrbit() {
     const q = snap.searches.find((x) => x.answer?.present)?.query || p?.questions?.[0]
     $('ho-text').innerHTML = `We asked Google's AI ${new Set(snap.searches.map((x) => x.query)).size} buyer questions${q ? ` like <b>“${esc(q)}”</b>` : ''}. It named ${r.brands.length} companies. <b>${esc(p?.company || '')}</b> is #${r.rank ?? '–'}, so it's in orbit. <u>See the full report →</u>`
   })
+}
+
+// ── A planet's card: click one in the solar system and its key facts pop up ─────────────────────────────────
+function showPick(key, at) {
+  const card = $('pick')
+  const s = snapNow
+  const r = s?.report
+  const b = key && r?.brands.find((x) => x.key === key)
+  if (!b) {
+    picking = null
+    card.hidden = true
+    orbit?.unpick()
+    return
+  }
+  picking = { key, at }
+  const p = s.profile
+  const rank = r.brands.indexOf(b) + 1
+  const me = r.brands.find((x) => x.you)
+  const flag = (c) => FLAG[c] || c
+  const named = (x) => x.answer?.present && x.answer.brands.some((n) => keyOf(n) === key)
+  const answered = s.searches.filter((x) => x.answer?.present)
+  const won = answered.filter(named)
+  const missed = answered.filter((x) => !named(x))
+  const qs = (rows) => [...new Map(rows.map((x) => [x.query, x])).values()]
+  const cited = new Map()
+  for (const x of won) for (const c of x.answer.citations || []) if (c.domain && !/google\./.test(c.domain)) cited.set(c.domain, (cited.get(c.domain) || 0) + 1)
+  const sites = [...cited].sort((a, z) => z[1] - a[1]).slice(0, 4)
+  const along = (r.edges || [])
+    .filter((e) => e.a === key || e.b === key)
+    .sort((x, y) => y.weight - x.weight)
+    .map((e) => r.brands.find((z) => z.key === (e.a === key ? e.b : e.a)))
+    .filter(Boolean)
+    .slice(0, 4)
+  const pct = Math.round((b.mentions / Math.max(1, r.answered)) * 100)
+  const vs = b.you
+    ? rank === 1 ? 'You lead the whole market.' : `${r.brands[0].name} leads with ${r.brands[0].mentions}; you're ${r.brands[0].mentions - b.mentions} behind.`
+    : !me ? `Named in ${b.mentions} answers. ${esc(p?.company || 'You')}: none yet 👻`
+    : b.mentions > me.mentions ? `${b.mentions - me.mentions} more than you` : b.mentions === me.mentions ? 'Tied with you' : `${me.mentions - b.mentions} fewer than you`
+  const list = (rows, cls) => qs(rows).slice(0, 4).map((x) => `<li class="${cls}">${flag(x.country)} “${esc(x.query)}”</li>`).join('')
+  card.innerHTML = `
+    <button class="pk-x" aria-label="Close">×</button>
+    <div class="pk-head">${iconHtml(b.name, domainFor(b.name, { you: b.you, profile: p, cited: r.sources.map((x) => x.domain) }), 'pk-logo')}<div><b>${esc(b.name)}${b.you ? ' <em>you</em>' : ''}</b><span>#${rank} of ${r.brands.length} companies</span></div></div>
+    <div class="pk-stat"><span class="pk-big">${b.mentions}<small>/${r.answered}</small></span><span>answers named it<br><b class="${b.you || !me || b.mentions <= (me?.mentions ?? 0) ? '' : 'hot'}">${esc(vs)}</b></span></div>
+    <div class="pk-bar"><i style="width:${pct}%"></i></div>
+    ${won.length ? `<p class="pk-k">${b.you ? 'Where Google named you' : 'Questions it wins'}</p><ul class="pk-q">${list(won, 'w')}</ul>` : ''}
+    ${b.you && missed.length ? `<p class="pk-k">Where you were left out</p><ul class="pk-q">${list(missed, 'l')}</ul>` : ''}
+    ${along.length ? `<p class="pk-k">Usually named with</p><div class="pk-chips">${along.map((z) => `<span class="${z.you ? 'you' : ''}">${esc(z.name)}</span>`).join('')}</div>` : ''}
+    ${sites.length ? `<p class="pk-k">Sites Google cited for it</p><div class="pk-chips">${sites.map(([d, n]) => `<a href="https://${esc(d)}" target="_blank" rel="noopener"><img src="https://www.google.com/s2/favicons?domain=${encodeURIComponent(d)}&sz=32" alt="">${esc(d)} <i>${n}×</i></a>`).join('')}</div>` : ''}`
+  card.classList.toggle('left', at.x > at.w / 2)
+  card.hidden = false
+  card.querySelector('.pk-x').onclick = () => showPick(null)
 }
 
 function showLanding() {
@@ -92,7 +145,7 @@ function openSession(id) {
   $('session').classList.add('booting')
   $('phase-text').textContent = 'Opening the check…'
   $('verdict-big').textContent = 'Loading the results…'
-  orbit ??= createOrbit($('orbit'))
+  orbit ??= createOrbit($('orbit'), { onPick: showPick })
   const share = $('share')
   share.hidden = false
   share.addEventListener('click', async () => {
@@ -239,7 +292,9 @@ function render(s) {
     const qs = new Set(s.searches.map((x) => x.query)).size
     $('explain-text').textContent = `We asked Google's AI ${qs} questions that buyers of ${p.category || 'this kind of product'} actually search, live from real browsers in the US and Canada, and recorded every company it recommended. Below: how often ${p.company} was named, who was named instead, the pages Google cited to pick them, and a plan to get recommended.`
   }
-  ;(orbit ??= createOrbit($('orbit'))).update(r, p)
+  ;(orbit ??= createOrbit($('orbit'), { onPick: showPick })).update(r, p)
+  snapNow = s
+  if (picking) showPick(picking.key, picking.at)
   {
     const lead = r?.brands?.[0]
     const me = r?.brands?.find((b) => b.you)
@@ -431,6 +486,7 @@ const keyOf = (n) =>
     .replace(/^https?:\/\//, '')
     .replace(/^www\./, '')
     .replace(/\.(com|io|ai|co|app|ca|net|org|dev)\b.*$/, '')
+    .replace(/[’']s\b/g, '')
     .replace(/\b(inc|llc|ltd|corp|co|corporation|company|technologies|labs|app|hq|software|platform)\b\.?/g, ' ')
     .replace(/[^a-z0-9]+/g, ' ')
     .trim()

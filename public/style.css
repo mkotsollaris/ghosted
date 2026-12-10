@@ -455,3 +455,16 @@ h2 { font-size: 19px; letter-spacing: -0.02em; margin: 0 0 4px; font-weight: 750
 #session.arrived > section:nth-child(4) { animation-delay: 140ms; }
 #session.arrived > section:nth-child(n+5) { animation-delay: 190ms; }
 @media (prefers-reduced-motion: reduce) { #session.arrived > section { animation: none; } }
+
+/* Landing hero: the pitch on the left, a live solar system on the right. */
+.hero-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 44px; align-items: center; }
+.hero-split h1 { font-size: clamp(44px, 5.6vw, 76px); }
+.hero-orbit { position: relative; display: block; border-radius: 28px; overflow: hidden; background: #0b0b0a; text-decoration: none; box-shadow: 0 30px 70px -30px rgba(40, 20, 10, 0.55), 0 0 0 1px rgba(0,0,0,0.04); transform: perspective(1200px) rotateY(-4deg); transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.5s; animation: rise 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.hero-orbit:hover { transform: perspective(1200px) rotateY(0deg) translateY(-4px); box-shadow: 0 40px 80px -30px rgba(255, 90, 54, 0.45); }
+#hero-canvas { display: block; width: 100%; height: 420px; }
+.ho-cap { display: grid; gap: 4px; padding: 4px 22px 18px; background: #0b0b0a; color: rgba(255,255,255,0.72); font-size: 13.5px; line-height: 1.45; }
+.ho-cap b { color: #fff; }
+.ho-cap u { color: #ffb08f; text-decoration: none; font-weight: 650; }
+.ho-live { color: #ff8a6d; font-size: 11.5px; font-weight: 750; letter-spacing: 0.08em; text-transform: uppercase; }
+@media (max-width: 960px) { .hero-split { grid-template-columns: minmax(0, 1fr); gap: 28px; } .hero-orbit { transform: none; } #hero-canvas { height: 380px; } }
+@media (prefers-reduced-motion: reduce) { .hero-orbit { transform: none; animation: none; } }

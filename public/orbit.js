@@ -19,7 +19,9 @@ const hueOf = (key) => {
   return HUES[h % HUES.length]
 }
 
-export function createOrbit(canvas) {
+export function createOrbit(canvas, opts = {}) {
+  const maxNodes = opts.maxNodes ?? MAX_NODES
+  const scale = opts.scale ?? 1
   const ctx = canvas.getContext('2d')
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
   const nodes = new Map() // key → { a, r, tr, size, tsize, name, mentions, you, close, pop }
@@ -53,9 +55,9 @@ export function createOrbit(canvas) {
   const geo = () => {
     const cx = W / 2
     const cy = H / 2
-    const ryOut = H / 2 - 42
-    const ryIn = Math.min(70, ryOut * 0.38)
-    const k = Math.max(1, Math.min(3.6, (W / 2 - 110) / ryOut))
+    const ryOut = H / 2 - (opts.pad ?? 42)
+    const ryIn = Math.min(70, ryOut * (opts.inner ?? 0.38))
+    const k = Math.max(1, Math.min(3.6, (W / 2 - (opts.side ?? 110)) / ryOut))
     return { cx, cy, ryIn, ryOut, k }
   }
   const place = (n, g) => {
@@ -66,7 +68,7 @@ export function createOrbit(canvas) {
 
   function update(report, profile) {
     const all = report?.brands ?? []
-    const brands = all.slice(0, MAX_NODES)
+    const brands = all.slice(0, maxNodes)
     const you = all.find((b) => b.you)
     if (you && !brands.includes(you)) brands.push(you)
     const max = Math.max(1, ...brands.map((b) => b.mentions))
@@ -83,7 +85,7 @@ export function createOrbit(canvas) {
         n = { a: slots++ * GOLDEN - spin - Math.PI / 2, r: 1.5, size: 0, pop: 0.9, mentions: b.mentions }
         nodes.set(b.key, n)
       } else if (b.mentions > n.mentions) n.pop = 1
-      Object.assign(n, { tr: 1 - Math.pow(close, 0.75), tsize: 10 + 20 * Math.sqrt(close), icon: iconFor(domainFor(b.name, { you: !!b.you, profile, cited: (report.sources || []).map((x) => x.domain) })), name: b.name, mentions: b.mentions, you: !!b.you, close, ringed: i < 3, hue: hueOf(b.key), seed: (n.seed ?? Math.random() * 10) })
+      Object.assign(n, { tr: 0.6 * (brands.length > 1 ? i / (brands.length - 1) : 0) + 0.4 * (1 - Math.pow(close, 0.75)), tsize: (10 + 20 * Math.sqrt(close)) * scale, icon: iconFor(domainFor(b.name, { you: !!b.you, profile, cited: (report.sources || []).map((x) => x.domain) })), name: b.name, mentions: b.mentions, you: !!b.you, close, ringed: i < 3, hue: hueOf(b.key), seed: (n.seed ?? Math.random() * 10) })
     }
     for (const k of [...nodes.keys()]) if (!keep.has(k)) nodes.delete(k)
     edges = (report?.edges ?? []).filter((e) => nodes.has(e.a) && nodes.has(e.b))

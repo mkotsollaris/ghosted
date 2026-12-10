@@ -18,6 +18,25 @@ if (sessionId) openSession(sessionId)
 else showLanding()
 initSupabase()
 
+// The landing page's centrepiece: a real, finished check (Supabase's, pinned) drawn as the solar system, so the first
+// thing anyone sees is what Ghosted actually produces. Clicking it opens that report.
+async function heroOrbit() {
+  const id = await latestCheck('supabase.com', 30)
+  if (!id) return
+  const link = $('hero-orbit')
+  link.href = `/s/${id}`
+  link.hidden = false
+  const sky = createOrbit($('hero-canvas'), { maxNodes: 9, scale: 0.72, pad: 26, side: 58, inner: 0.3 })
+  watchSession(id, (snap) => {
+    if (!snap?.report) return
+    sky.update(snap.report, snap.profile)
+    const r = snap.report
+    const p = snap.profile
+    const q = snap.searches.find((x) => x.answer?.present)?.query || p?.questions?.[0]
+    $('ho-text').innerHTML = `We asked Google's AI ${new Set(snap.searches.map((x) => x.query)).size} buyer questions${q ? ` like <b>“${esc(q)}”</b>` : ''}. It named ${r.brands.length} companies. <b>${esc(p?.company || '')}</b> is #${r.rank ?? '–'}, so it's in orbit. <u>See the full report →</u>`
+  })
+}
+
 function showLanding() {
   $('landing').hidden = false
   onAuth(() => renderMine($('mine')))
@@ -35,6 +54,7 @@ function showLanding() {
     }),
   )
   watchRecent($('livenow'))
+  heroOrbit()
   // Back from a session restores this page from the back/forward cache exactly as it was left — button disabled,
   // "Starting…". Reset it whenever the page is shown again, and as soon as the person edits the address.
   const reset = () => {

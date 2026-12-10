@@ -29,7 +29,8 @@
     </form>
 
     <main id="landing" hidden>
-      <section class="hero">
+      <section class="hero hero-split">
+        <div class="hero-text">
         <p class="kicker">For founders</p>
         <h1>Is AI ghosting your startup?</h1>
         <p class="lede">Your buyers now ask Google's AI <i>"what's the best tool for…"</i>, and it answers with a handful of names. If yours isn't one of them, you don't exist to that buyer. <b>Ghosted checks whether Google's AI recommends your startup, who it recommends instead, and exactly which pages to change so it starts naming you.</b></p>
@@ -39,6 +40,11 @@
         </form>
         <p id="go-error" class="error" hidden></p>
         <p class="try">Try <button class="chip" data-url="ramp.com"><img src="https://www.google.com/s2/favicons?domain=ramp.com&sz=64" alt="">ramp.com</button> <button class="chip" data-url="wealthsimple.com"><img src="https://www.google.com/s2/favicons?domain=wealthsimple.com&sz=64" alt="">wealthsimple.com</button> <button class="chip" data-url="linear.app"><img src="https://www.google.com/s2/favicons?domain=linear.app&sz=64" alt="">linear.app</button></p>
+        </div>
+        <a class="hero-orbit" id="hero-orbit" href="#" hidden>
+          <canvas id="hero-canvas" role="img" aria-label="Live example: companies orbiting Google's AI"></canvas>
+          <span class="ho-cap"><span class="ho-live">● Live example</span><span id="ho-text">Loading a real check…</span></span>
+        </a>
       </section>
       <section class="vision" aria-label="Why this matters">
         <div class="v-col">

@@ -112,6 +112,46 @@ const toSearch = (r) => ({
   answer: r.status === 'done' ? { present: !!r.present, brands: r.brands ?? [], citations: r.citations ?? [], text: r.answer_text ?? '' } : undefined,
 })
 
+// ── The latest finished check of a domain (the examples on the landing open it instantly) ─────────────────────
+export async function latestCheck(domain, withinDays) {
+  const client = await ready
+  if (!client) return null
+  const since = new Date(Date.now() - withinDays * 86400000).toISOString()
+  const { data } = await client.from('domain_history').select('id').eq('domain', domain).gte('created_at', since).order('created_at', { ascending: false }).limit(1)
+  return data?.[0]?.id ?? null
+}
+
+// ── Live on Shortlisted: the newest checks, updated over Realtime as they run and finish ─────────────────────
+export async function watchRecent(el) {
+  const client = await ready
+  if (!client) return
+  const COLS = 'id,domain,company,phase,recommended,answered,rank,created_at,updated_at'
+  const rows = new Map()
+  const paint = () => {
+    const list = [...rows.values()].filter((r) => r.phase !== 'error').sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at)).slice(0, 8)
+    el.hidden = !list.length
+    el.querySelector('.ln-list').innerHTML = list
+      .map((r) => {
+        const running = r.phase !== 'done'
+        const st = running ? 'checking now…' : r.answered ? `named in <em>${r.recommended ?? 0} of ${r.answered}</em>${r.rank ? ` · #${r.rank}` : ''}` : 'no AI answers'
+        return `<a class="ln ${running ? 'running' : ''}" href="/s/${esc(r.id)}"><b>${esc(r.company || r.domain)}</b><span class="dom">${esc(r.domain)} · ${esc(day(r.created_at))}</span><span class="st">${st}</span></a>`
+      })
+      .join('')
+  }
+  client
+    .channel('recent')
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'sessions' }, ({ new: row }) => {
+      if (!row?.id) return
+      const { id, domain, company, phase, recommended, answered, rank, created_at, updated_at } = row
+      rows.set(id, { id, domain, company, phase, recommended, answered, rank, created_at, updated_at })
+      paint()
+    })
+    .subscribe()
+  const { data } = await client.from('sessions').select(COLS).neq('phase', 'error').order('created_at', { ascending: false }).limit(8)
+  for (const r of data ?? []) if (!rows.has(r.id)) rows.set(r.id, r)
+  paint()
+}
+
 // ── Sign-in ─────────────────────────────────────────────────────────────────────────────────────────────────
 function wireAuth() {
   $('auth').hidden = false

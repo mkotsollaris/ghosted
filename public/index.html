@@ -46,6 +46,10 @@
         <label class="mail-opt" id="mail-opt" hidden><input type="checkbox" id="mail-on"><span><b>Email me the Monday report</b> <span id="mail-to"></span></span></label>
         <div class="mine-list"></div>
       </section>
+      <section class="livenow" id="livenow" hidden>
+        <div class="ln-head"><h2><span class="pulse" aria-hidden="true"></span> Live on Shortlisted</h2><p class="hint">Startups being checked right now, and the latest results. Open one to watch.</p></div>
+        <div class="ln-list" id="ln-list"></div>
+      </section>
       <ol class="how">
         <li><b>We read your site</b> and work out what you sell and who buys it.</li>
         <li><b>We ask Google</b> the questions your buyers ask, in the US and Canada, all at once.</li>
@@ -58,17 +62,22 @@
         <p class="phase" id="phase"><span class="pulse" aria-hidden="true"></span><span id="phase-text">Reading the site…</span></p>
         <h1 id="company">&nbsp;</h1>
         <p class="lede" id="oneliner">&nbsp;</p>
-        <button id="track" class="track" hidden><span class="dot"></span><span id="track-text">Track weekly</span></button>
+        <div class="who-actions">
+          <button id="track" class="track" hidden><span class="dot"></span><span id="track-text">Track weekly</span></button>
+          <button id="rerun" class="track" hidden>↻ Run it again, live</button>
+        </div>
       </section>
 
       <section class="verdict" id="verdict">
         <p class="big" id="verdict-big">Asking Google…</p>
         <p class="sub" id="verdict-sub">&nbsp;</p>
+        <p class="ticker" id="ticker" aria-live="polite"></p>
         <div class="progress wait" id="progress" aria-hidden="true"><span id="progress-bar"></span></div>
         <div class="count" id="count"><span id="count-l">&nbsp;</span><span id="count-r"></span></div>
       </section>
 
       <section class="live" id="live" hidden>
+        <div class="live-side">
         <div class="panel guess" id="guess">
           <h2>Your call</h2>
           <p class="hint">Before Google finishes: how many of its answers will name <b id="guess-name">you</b>?</p>
@@ -79,10 +88,19 @@
             <button data-b="all">Nearly all</button>
           </div>
           <p class="guess-msg" id="guess-msg"></p>
+          <p class="beat" id="beat" hidden></p>
+        </div>
+        <div class="panel sitecard" id="sitecard" hidden>
+          <h2>What your homepage tells AI</h2>
+          <p class="hint">AI answers are built from pages like this. Your first impression:</p>
+          <div class="serp"><div class="serp-url" id="sc-url"></div><div class="serp-title" id="sc-title"></div><div class="serp-desc" id="sc-desc"></div></div>
+          <p class="sc-note" id="sc-note"></p>
+        </div>
         </div>
         <div class="panel feed-panel">
           <div class="feed-head"><h2>Google, live</h2><span class="clock" id="clock"></span></div>
-          <p class="hint">Each AI answer as it lands. Bold: who it named.</p>
+          <p class="hint">Real browsers asking Google right now. Bold: who its AI named.</p>
+          <div class="asking" id="asking"></div>
           <ol class="feed" id="feed"></ol>
         </div>
       </section>
@@ -140,6 +158,7 @@
       </section>
     </main>
 
+    <div class="toasts" id="toasts" aria-live="polite"></div>
     <footer class="foot">Google's AI answers are provided by <a href="https://webfetch.run" rel="noopener">webfetch.run</a>, captured live. Every check is kept in <a href="https://supabase.com" rel="noopener">Supabase</a>.</footer>
     <script src="/app.js" type="module"></script>
   </body>

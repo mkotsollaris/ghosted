@@ -1,7 +1,7 @@
 // Shortlisted: the page. No framework: the check's rows come from Supabase (one read, then Realtime), are folded into
 // one snapshot, and every section is redrawn from it.
 
-import { history, initSupabase, isTracked, onAuth, renderHistory, renderMine, setTracked, watchSession } from './supa.js'
+import { history, initSupabase, isTracked, latestCheck, onAuth, renderHistory, renderMine, setTracked, watchRecent, watchSession } from './supa.js'
 
 const $ = (id) => document.getElementById(id)
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
@@ -19,12 +19,17 @@ function showLanding() {
   const form = $('go')
   const input = $('url')
   input.focus()
+  // An example opens its latest finished check at once (it is already in Postgres); only a site nobody checked this
+  // week starts a new one.
   document.querySelectorAll('.chip[data-url]').forEach((b) =>
-    b.addEventListener('click', () => {
+    b.addEventListener('click', async () => {
       input.value = b.dataset.url
-      form.requestSubmit()
+      const id = await latestCheck(b.dataset.url, 7)
+      if (id) location.href = `/s/${id}`
+      else form.requestSubmit()
     }),
   )
+  watchRecent($('livenow'))
   // Back from a session restores this page from the back/forward cache exactly as it was left — button disabled,
   // "Starting…". Reset it whenever the page is shown again, and as soon as the person edits the address.
   const reset = () => {
@@ -78,6 +83,18 @@ function openSession(id) {
     if (await setTracked(domain, on)) paintTrack(on)
   })
   onAuth(async () => domain && paintTrack(await isTracked(domain)))
+  const rerun = $('rerun')
+  rerun.addEventListener('click', async () => {
+    rerun.disabled = true
+    rerun.textContent = 'Starting…'
+    const res = await fetch('/api/sessions', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ url: live?.snap?.url, fresh: true }) })
+    const body = await res.json().catch(() => ({}))
+    if (body.id) location.href = `/s/${body.id}`
+    else {
+      rerun.textContent = body.error || 'Couldn’t start. Try again.'
+      rerun.disabled = false
+    }
+  })
   watchSession(id, (snap, problem) => {
     if (!snap) {
       $('phase-text').textContent = problem || 'No such check.'
@@ -92,14 +109,33 @@ function openSession(id) {
       if (domain) {
         track.hidden = false
         isTracked(domain).then(paintTrack)
+        // The last finished check of this site, if any: the number to beat while this one runs.
+        history(domain).then((rows) => {
+          prior = rows.find((r) => r.id !== snap.id && Date.parse(r.created_at) < Date.parse(snap.createdAt)) ?? null
+          if (live?.snap) renderBeat(live.snap)
+        })
       }
     }
+    rerun.hidden = snap.phase !== 'done' && snap.phase !== 'error'
     // A finished check is already in Postgres, so its place in the domain's history is there too.
     if (domain && snap.phase === 'done' && historyFor !== snap.id) {
       historyFor = snap.id
       history(domain).then((rows) => renderHistory($('history'), rows, snap.id))
     }
   })
+}
+
+// One line under the name: what it is. The model's one-liner and category often repeat each other, or the page title
+// with its "| Brand" tail; say it once.
+function subtitle(p) {
+  const strip = (t) => String(t || '').replace(new RegExp(`\\s*[|·–—-]\\s*${reEsc(p.company)}\\s*$`, 'i'), '').trim()
+  const one = strip(p.oneLiner)
+  const cat = strip(p.category)
+  const a = one.toLowerCase()
+  const b = cat.toLowerCase()
+  if (!one || a === p.company.toLowerCase()) return cat
+  if (!cat || a.includes(b) || b.includes(a)) return one.length >= cat.length ? one : cat
+  return `${one} · ${cat}`
 }
 
 const PHASE = {
@@ -127,7 +163,7 @@ function render(s) {
   const took = s.finishedAt ? ` in ${Math.max(1, Math.round((Date.parse(s.finishedAt) - Date.parse(s.createdAt)) / 1000))} s` : ''
   $('phase-text').textContent = s.phase === 'error' ? `Stopped: ${s.error || 'something failed'}` : s.phase === 'done' ? `Done — ${settled} searches${took}` : PHASE[s.phase]
   $('company').textContent = p?.company || host
-  $('oneliner').textContent = p ? [...new Set([p.oneLiner, p.category].filter(Boolean).map((t) => t.trim()))].filter((t, i, a) => !a.some((o, j) => j !== i && o.toLowerCase() === t.toLowerCase() && j < i)).join(' · ') : s.url
+  $('oneliner').textContent = p ? subtitle(p) : s.url
 
   // Verdict
   const total = s.searches.length
@@ -139,8 +175,10 @@ function render(s) {
   $('count-l').textContent = total ? `${settled} of ${total} answers in` : ''
   $('count-r').textContent = s.phase === 'deeper' ? 'round 2' : s.phase === 'advising' ? 'writing the plan' : 'round 1'
   if (!r || r.answered === 0) {
-    $('verdict-big').innerHTML = s.phase === 'done' ? 'Google showed no AI answer for these questions.' : s.phase === 'reading' ? 'Working out what you sell…' : 'Asking Google…'
-    $('verdict-sub').textContent = p ? `${p.questions.length} buyer questions × ${FLAG.US} US + ${FLAG.CA} Canada` : ' '
+    // Before the first answer, the headline is the question the whole page is about.
+    $('verdict-big').innerHTML =
+      s.phase === 'done' ? 'Google showed no AI answer for these questions.' : p ? `Will Google's AI recommend <em>${esc(p.company)}</em>?` : 'Reading your site…'
+    $('verdict-sub').textContent = p ? `${p.questions.length} buyer questions × ${FLAG.US} US + ${FLAG.CA} Canada. The first answers land about 40 seconds in.` : 'Working out what you sell and who buys it.'
   } else {
     const name = esc(p.company)
     $('verdict-big').innerHTML =
@@ -163,28 +201,67 @@ function render(s) {
   renderQuestions(s)
   renderSources(r)
   renderLive(s)
+  moments(s)
 }
 
 function renderBoard(r, p) {
   const el = $('board')
   if (!r || !r.brands.length) {
+    el.dataset.keyed = ''
     el.innerHTML =
       [92, 74, 61, 48, 36].map((w, i) => `<li class="skel"><span class="n">${i + 1}</span><span class="bar" style="width:${w}%"></span><span class="c"></span></li>`).join('') +
       '<li class="note">Names appear as Google answers.</li>'
     return
   }
+  if (el.dataset.keyed !== '1') {
+    el.innerHTML = ''
+    el.dataset.keyed = '1'
+  }
+  // Rows are kept by brand, so a company overtaking another slides past it (FLIP) instead of the list redrawing.
   const top = r.brands.slice(0, 10)
-  const max = top[0].mentions
-  let html = top
-    .map(
-      (b, i) =>
-        `<li class="${b.you ? 'you' : ''}"><span class="n">${i + 1}</span><span class="bar"><i style="width:${Math.max(8, (b.mentions / max) * 100)}%"></i><b>${esc(b.name)}${b.you ? ' (you)' : ''}</b></span><span class="c">${b.mentions}</span></li>`,
-    )
-    .join('')
   const you = r.brands.find((b) => b.you)
-  if (you && !top.includes(you)) html += `<li class="you"><span class="n">${r.rank}</span><span class="bar"><i style="width:${Math.max(8, (you.mentions / max) * 100)}%"></i><b>${esc(you.name)} (you)</b></span><span class="c">${you.mentions}</span></li>`
-  if (!you && p) html += `<li class="missing"><span class="n">—</span><span>${esc(p.company)}: not named yet</span></li>`
-  el.innerHTML = html
+  const rows = you && !top.includes(you) ? [...top, you] : top
+  const max = top[0].mentions
+  const old = new Map([...el.children].map((li) => [li.dataset.k, li]))
+  const was = new Map([...old].map(([k, li]) => [k, li.getBoundingClientRect().top]))
+  const next = rows.map((b, i) => {
+    let li = old.get(b.key)
+    if (!li) {
+      li = document.createElement('li')
+      li.dataset.k = b.key
+      li.innerHTML = '<span class="n"></span><span class="bar"><i></i><b></b></span><span class="c"></span>'
+      li.classList.add('enter')
+    }
+    li.classList.toggle('you', !!b.you)
+    li.querySelector('.n').textContent = String(b.you && i >= top.length ? r.rank : i + 1)
+    li.querySelector('.bar i').style.width = `${Math.max(8, (b.mentions / max) * 100)}%`
+    li.querySelector('.bar b').textContent = b.name + (b.you ? ' (you)' : '')
+    const c = li.querySelector('.c')
+    if (c.textContent !== String(b.mentions)) {
+      if (c.textContent) bumpIt(c)
+      c.textContent = String(b.mentions)
+    }
+    return li
+  })
+  if (!you && p) {
+    const li = old.get('__missing') ?? Object.assign(document.createElement('li'), { className: 'missing' })
+    li.dataset.k = '__missing'
+    li.innerHTML = `<span class="n">—</span><span>${esc(p.company)}: not named yet</span>`
+    next.push(li)
+  }
+  el.replaceChildren(...next)
+  for (const li of next) {
+    const before = was.get(li.dataset.k)
+    if (before == null) continue
+    const dy = before - li.getBoundingClientRect().top
+    if (Math.abs(dy) > 1) li.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 520, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' })
+  }
+}
+
+const bumpIt = (node) => {
+  node.classList.remove('bump')
+  void node.offsetWidth
+  node.classList.add('bump')
 }
 
 function renderPlan(s) {
@@ -314,6 +391,9 @@ function renderLive(s) {
   if (!live.watching) return
   if (s.profile) $('guess-name').textContent = s.profile.company
   paintGuess()
+  renderBeat(s)
+  renderSiteCard(s)
+  renderAsking(s)
   if (finished) {
     clearInterval(live.timer)
     live.timer = null
@@ -365,30 +445,34 @@ const fmt = (ms) => {
   return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`
 }
 
-// Time left, from how long this check's own searches are taking (Google's speed varies by the hour).
+// Time left, from how long this check's own searches are taking (Google's speed varies by the hour). Searches run 7 at
+// a time and round 2 (3 searches) overlaps round 1, so the rest is a count of waves.
 function eta(s) {
+  if (s.phase === 'advising') return 6000
   const timed = s.searches.filter((x) => x.status !== 'queued' && x.status !== 'running' && x.ms > 50).map((x) => x.ms).sort((a, b) => a - b)
-  const per = timed.length ? timed[Math.floor(timed.length / 2)] : 30000
+  const per = timed.length ? timed[Math.floor(timed.length / 2)] : 37000
   const open = s.searches.filter((x) => x.status === 'queued' || x.status === 'running')
-  // The current wave ends about `per` after its oldest search started.
+  const pending = open.length + (s.phase === 'reading' ? 13 : s.phase === 'asking' ? 3 : 0)
+  if (!pending) return 8000
   const started = open.filter((x) => x.status === 'running' && x.at).map((x) => Date.parse(x.at))
-  const thisRound = open.length ? Math.max(5000, per - (started.length ? Date.now() - Math.min(...started) : 0)) : 0
-  const later = { reading: 2 * per + 8000, asking: per + 8000, deeper: 8000, advising: 0 }[s.phase] ?? 0
-  return thisRound + later + (s.phase === 'advising' ? 6000 : 0)
+  // The wave in flight ends with its most recently started search.
+  const thisWave = started.length ? Math.max(4000, per - (Date.now() - Math.max(...started))) : per
+  return thisWave + (Math.ceil(pending / 7) - 1) * per + 8000 + (s.phase === 'reading' ? 4000 : 0)
 }
 
 function tick() {
   const s = live.snap
   const left = eta(s)
   const elapsed = fmt(Date.now() - live.startedAt)
-  $('clock').textContent = left < 8000 ? `${elapsed} · almost there` : `${elapsed} · about ${left < 60000 ? `${Math.round(left / 5000) * 5} s` : `${Math.round(left / 60000)} min`} left`
+  $('clock').textContent = left < 8000 ? `${elapsed} · almost there` : `${elapsed} · about ${left < 90000 ? `${Math.round(left / 5000) * 5} s` : `${Math.round(left / 60000)} min`} left`
+  for (const t of document.querySelectorAll('#asking .pill.running .t')) t.textContent = `${Math.max(0, Math.round((Date.now() - Number(t.dataset.at)) / 1000))} s`
 }
 
 const reEsc = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 // The opening of Google's answer, with every brand it named in bold, and you in your colour.
 function snippet(x, profile) {
-  let text = (x.answer?.text || '').replace(/\s+/g, ' ').trim()
+  let text = (x.answer?.text || '').replace(/\s+/g, ' ').replace(/\s+([,.;:!?)])/g, '$1').trim()
   if (text.length > 230) text = text.slice(0, 230).replace(/\s+\S*$/, '') + '…'
   let html = esc(text)
   const brands = [...(x.answer?.brands || [])].sort((a, b) => b.length - a.length)
@@ -402,7 +486,6 @@ function snippet(x, profile) {
 
 function renderFeed(s) {
   const settled = s.searches.filter((x) => x.status !== 'queued' && x.status !== 'running').sort((a, b) => Date.parse(b.at || 0) - Date.parse(a.at || 0))
-  const asking = s.searches.filter((x) => x.status === 'running').slice(0, 2)
   const item = (x) => {
     const isNew = !live.seen.has(x.id)
     live.seen.add(x.id)
@@ -415,9 +498,164 @@ function renderFeed(s) {
     else (body = snippet(x, s.profile) || 'Answered.'), (tag = you ? 'named you' : named ? `named ${named}, not you` : 'named no one')
     return `<li class="${isNew ? 'new' : ''}${you ? ' you' : ''}"><span class="fl">${FLAG[x.country] || ''}</span><div><div class="fq">“${esc(x.query)}”</div><div class="ft">${body}</div><span class="tag">${esc(tag)}</span></div></li>`
   }
-  const askingHtml = asking.map((x) => `<li class="asking"><span class="fl">${FLAG[x.country] || ''}</span><div><div class="fq">Asking Google: “${esc(x.query)}”</div><span class="ft"></span></div></li>`)
-  const html = [...askingHtml, ...settled.slice(0, 6).map(item)].join('')
-  $('feed').innerHTML = html || `<li class="asking"><span class="fl">🔎</span><div><div class="fq">${s.phase === 'reading' ? 'Reading the site to work out what your buyers ask…' : 'Asking Google…'}</div><span class="ft"></span></div></li>`
+  const html = settled.slice(0, 6).map(item).join('')
+  $('feed').innerHTML =
+    html ||
+    `<li class="empty">${s.phase === 'reading' ? 'Reading your site to work out what your buyers ask Google…' : 'Google is writing its answers. The first ones usually land about 40 seconds in.'}</li>`
+}
+
+// Every search still open, as a pill; the running ones carry their own clock (ticked by tick()).
+function renderAsking(s) {
+  const open = s.searches.filter((x) => x.status === 'running' || x.status === 'queued')
+  $('asking').innerHTML = open
+    .sort((a, b) => (a.status === b.status ? 0 : a.status === 'running' ? -1 : 1))
+    .map((x) => {
+      const at = x.status === 'running' ? Date.parse(x.at) || Date.now() : 0
+      const t = at ? `${Math.max(0, Math.round((Date.now() - at) / 1000))} s` : 'next'
+      return `<span class="pill ${x.status}" title="${esc(x.query)}">${FLAG[x.country] || ''}<span>${esc(x.query)}</span><i class="t" data-at="${at}">${t}</i></span>`
+    })
+    .join('')
+}
+
+// The homepage as a search result, and the one thing it does or does not say.
+function renderSiteCard(s) {
+  const p = s.profile
+  const card = $('sitecard')
+  if (!p?.site) {
+    card.hidden = true
+    return
+  }
+  card.hidden = false
+  let host = p.domain
+  try {
+    host = new URL(s.url).hostname.replace(/^www\./, '')
+  } catch {}
+  $('sc-url').textContent = host
+  $('sc-title').textContent = p.site.title || p.company
+  const desc = $('sc-desc')
+  desc.textContent = p.site.description || 'No description. Search engines and AI have to guess what you do.'
+  desc.classList.toggle('none', !p.site.description)
+  const said = `${p.site.title} ${p.site.description}`.toLowerCase()
+  const words = (p.category || '').toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 3 && !['software', 'platform', 'tools', 'tool', 'service', 'services', 'solution', 'solutions', 'with', 'from', 'your'].includes(w))
+  const hit = words.find((w) => said.includes(w))
+  const note = $('sc-note')
+  if (!p.site.description) {
+    note.textContent = 'Add a meta description that says what you are, in the words buyers search.'
+    note.className = 'sc-note warn'
+  } else if (words.length && !hit) {
+    note.textContent = `It never says “${p.category}”, the words your buyers type into Google.`
+    note.className = 'sc-note warn'
+  } else {
+    note.textContent = hit ? `Good: it says “${hit}”, a word your buyers search.` : ''
+    note.className = 'sc-note ok'
+  }
+}
+
+// The last finished check of this site: the number to beat, against the running count.
+let prior = null
+function renderBeat(s) {
+  const el = $('beat')
+  if (!prior) {
+    el.hidden = true
+    return
+  }
+  el.hidden = false
+  const r = s.report
+  const now = r && r.answered ? ` So far: <b>${r.recommended} of ${r.answered}</b>.` : ''
+  const when = new Date(prior.created_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+  el.innerHTML = `Last check (${esc(when)}): named in <b>${prior.recommended ?? 0} of ${prior.answered ?? 0}</b>${prior.rank ? `, #${prior.rank}` : ''}.${now}`
+}
+
+// ── Moments: what changed since the last snapshot, said out loud (ticker, toasts, confetti) ─────────────────
+let prev = null
+function moments(s) {
+  const p = s.profile
+  const r = s.report
+  const first = !prev || prev.id !== s.id
+  const was = first ? null : prev
+  prev = s
+  const newest = s.searches.filter((x) => x.answer?.present).sort((a, b) => Date.parse(b.at || 0) - Date.parse(a.at || 0))[0]
+  const finished = s.phase === 'done' || s.phase === 'error'
+
+  // The hero's one-line commentary: the newest answer while running.
+  const ticker = $('ticker')
+  let line = ''
+  if (!finished) {
+    if (newest?.answer?.present) {
+      const names = newest.answer.brands.slice(0, 3)
+      const youIn = newest.answer.brands.some((b) => isYou(b, p))
+      line = `${FLAG[newest.country] || ''} “${esc(newest.query)}”: ${names.length ? `named ${names.map((n) => (isYou(n, p) ? `<b>${esc(n)}</b>` : esc(n))).join(', ')}${newest.answer.brands.length > 3 ? ' and more' : ''}` : 'named no one'}${youIn ? '.' : p ? `. Not ${esc(p.company)}.` : '.'}`
+    } else if (p && s.searches.length) line = `Asking Google ${s.searches.length} questions from real browsers in 🇺🇸 and 🇨🇦…`
+    else line = 'Reading your homepage…'
+  }
+  if (ticker.dataset.line !== line) {
+    ticker.dataset.line = line
+    ticker.innerHTML = line
+    ticker.classList.remove('flash')
+    void ticker.offsetWidth
+    ticker.classList.add('flash')
+  }
+  // The first snapshot is the state we found, not something that just happened.
+  if (first) return
+
+  // Answers that landed since the last snapshot.
+  const before = new Map(was.searches.map((x) => [x.id, x.status]))
+  for (const x of s.searches) {
+    const old = before.get(x.id)
+    if (x.status === 'queued' || x.status === 'running' || (old && old !== 'queued' && old !== 'running')) continue
+    if (x.answer?.brands?.some((b) => isYou(b, p))) {
+      toast(`${FLAG[x.country] || ''} Google named ${p.company}!`, `“${x.query}”`, 'you')
+      confetti()
+    }
+  }
+  const lead = (rep) => rep?.brands?.find((b) => !b.you)
+  const L = lead(r)
+  const oldL = lead(was.report)
+  if (L && oldL && L.key !== oldL.key && !finished) toast(`${L.name} takes the lead`, `Named in ${L.mentions} answers so far`)
+  if (r?.rank && was.report?.rank && r.rank < was.report.rank && !finished) toast(`You moved up to #${r.rank}`, `Ahead of ${r.brands.length - r.rank} other companies`, 'you')
+  if (s.phase === 'deeper' && was.phase === 'asking' && L) toast('Round 2: going deeper', `Asking Google about ${L.name} and its alternatives`)
+  if (s.phase === 'advising' && was.phase !== 'advising') toast('All answers in', 'Writing your plan from them…')
+  if (s.phase === 'done' && was.phase !== 'done') {
+    const v = $('verdict')
+    v.classList.remove('reveal')
+    void v.offsetWidth
+    v.classList.add('reveal')
+    if (r?.rank === 1) confetti()
+    toast(`Done in ${fmt(Date.parse(s.finishedAt) - Date.parse(s.createdAt))}`, r?.answered ? `Named in ${r.recommended} of ${r.answered}. Your plan is below.` : 'Your results are below.', r?.rank === 1 ? 'you' : '')
+  }
+  if (r && was.report && r.recommended > was.report.recommended) {
+    const em = $('verdict-big').querySelectorAll('em')[1]
+    if (em) bumpIt(em)
+  }
+}
+
+function toast(title, sub, kind = '') {
+  const box = $('toasts')
+  const el = document.createElement('div')
+  el.className = `toast ${kind}`
+  el.innerHTML = `<b>${esc(title)}</b>${sub ? `<span>${esc(sub)}</span>` : ''}`
+  box.prepend(el)
+  while (box.children.length > 3) box.lastChild.remove()
+  setTimeout(() => el.classList.add('out'), 4200)
+  setTimeout(() => el.remove(), 4700)
+}
+
+function confetti() {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  const box = document.createElement('div')
+  box.className = 'confetti'
+  const colors = [css('--you'), css('--ok'), '#ffc43d', '#4c8dff']
+  for (let i = 0; i < 44; i++) {
+    const c = document.createElement('i')
+    c.style.left = `${Math.random() * 100}%`
+    c.style.background = colors[i % colors.length]
+    c.style.animationDelay = `${Math.random() * 0.25}s`
+    c.style.setProperty('--x', `${(Math.random() - 0.5) * 260}px`)
+    c.style.setProperty('--r', `${Math.random() * 900 - 450}deg`)
+    box.appendChild(c)
+  }
+  document.body.appendChild(box)
+  setTimeout(() => box.remove(), 2200)
 }
 
 // ── The map: a small force layout, kept between snapshots so nodes glide instead of jumping ──────────────

@@ -101,7 +101,7 @@ const pageUrl = (c: { url: string; domain?: string; title?: string; siteOnly?: b
 export type Asked = { status: 'done'; answer: Omit<Answer, 'brands'> } | { status: 'blocked' | 'failed'; note: string }
 
 export const askGoogle = async (env: Env, query: string, country: Country): Promise<Asked> => {
-  const res = await callWebfetch(env, { url: googleUrl(query), formats: ['ai_overview'], location: { country } }, 75_000)
+  const res = await callWebfetch(env, { url: googleUrl(query), formats: ['ai_overview'], location: { country } }, 60_000)
   if (!res) return { status: 'failed', note: 'Google did not answer in time' }
   if (!res.success) {
     const blocked = /wall|captcha|blocked|challenge/i.test(`${res.error ?? ''} ${res.message ?? ''}`)
@@ -163,7 +163,13 @@ export const profileOf = async (env: Env, url: URL, site: Site): Promise<Profile
   const category = /[a-z]{3}/i.test(String(json?.category ?? '')) ? String(json.category).trim() : ''
   const questions = cleanQuestions(Array.isArray(json?.questions) ? json.questions : [], profile, 5)
   if (questions.length < 3 && category) questions.push(...cleanQuestions([`best ${category}`, `${category} for small business`, `top ${category} tools`], profile, 5 - questions.length))
-  return { ...profile, oneLiner: String(json?.oneLiner || site.description || '').replace(/^[\s,;:.\-–—]+/, '').trim().slice(0, 140), category, questions }
+  return {
+    ...profile,
+    oneLiner: String(json?.oneLiner || site.description || '').replace(/^[\s,;:.\-–—]+/, '').trim().slice(0, 140),
+    category,
+    questions,
+    site: { title: site.title.slice(0, 160), description: site.description.slice(0, 320) },
+  }
 }
 
 /** The companies/products an answer recommends or names as options, in order. Company-independent, so it is cached. */

@@ -25,8 +25,11 @@ export type State = {
 }
 
 const COUNTRIES: Country[] = ['US', 'CA']
-// Round 1 is ~10 searches: asking them in one wave halves the wait (a Google search is the slow part).
-const PARALLEL = 10
+// One pool for both rounds. A Google search through webfetch takes ~37 s however many run, and more than ~7 at once
+// starts timing out (MEASURED 2026-12-10: 10 at once, 5 of 10 hit the timeout). Round 2 joins the queue as soon as
+// round 1 has enough answers to know the leaders, so the two rounds overlap: ~2 waves instead of 3.
+const PARALLEL = 7
+const ROUND2_AFTER = 0.6 // share of round 1 settled before round 2 is queued
 const CACHE_SECONDS = 24 * 60 * 60
 
 export class Session {
@@ -36,6 +39,9 @@ export class Session {
   private sent = new Map<string, string>()
   private queued = false
   private writing: Promise<void> = Promise.resolve()
+  private free = PARALLEL
+  private queue: (() => void)[] = []
+  private waiters: { ready: () => boolean; go: () => void }[] = []
 
   constructor(
     private ctx: DurableObjectState,
@@ -68,6 +74,25 @@ export class Session {
   private async save() {
     await this.ctx.storage.put('state', this.state!)
     void this.persist()
+    this.waiters = this.waiters.filter((w) => (w.ready() ? (w.go(), false) : true))
+  }
+
+  /** Resolves once `ready()` holds; checked after every save. */
+  private until(ready: () => boolean): Promise<void> {
+    return ready() ? Promise.resolve() : new Promise((go) => this.waiters.push({ ready, go }))
+  }
+
+  /** Runs `fn` in one of PARALLEL slots, first come first served across both rounds. */
+  private async slot(fn: () => Promise<void>) {
+    if (this.free === 0) await new Promise<void>((go) => this.queue.push(go))
+    else this.free--
+    try {
+      await fn()
+    } finally {
+      const next = this.queue.shift()
+      if (next) next()
+      else this.free++
+    }
   }
 
   async fetch(req: Request): Promise<Response> {
@@ -104,14 +129,17 @@ export class Session {
         )
         await this.save()
       }
-      await this.runRound(1)
+      const round1 = this.runRound(1)
       if (s.phase === 'asking') {
+        const r1 = () => s.searches.filter((x) => x.round === 1)
+        const settled = (x: Search) => x.status !== 'queued' && x.status !== 'running'
+        await this.until(() => r1().filter(settled).length >= Math.ceil(r1().length * ROUND2_AFTER))
         const deeper = followUps(report(s.searches, s.profile))
         s.phase = 'deeper'
         s.searches.push(...deeper.map((q, i) => ({ id: `r2-${i}`, query: q, country: 'US' as const, round: 2 as const, status: 'queued' as const })))
         await this.save()
       }
-      await this.runRound(2)
+      await Promise.all([round1, this.runRound(2)])
       if (!s.advice) {
         s.phase = 'advising'
         await this.save()
@@ -129,17 +157,13 @@ export class Session {
     await this.writing
   }
 
-  private async runRound(round: 1 | 2) {
-    const s = this.state!
-    const todo = s.searches.filter((x) => x.round === round && (x.status === 'queued' || x.status === 'running'))
-    let next = 0
-    const worker = async () => {
-      while (next < todo.length) {
-        const item = todo[next++]!
-        await this.runSearch(item)
-      }
-    }
-    await Promise.all(Array.from({ length: Math.min(PARALLEL, todo.length) }, worker))
+  // Every open search in the round, through the shared pool. US first: five different questions land in the first
+  // wave, so the leaderboard means something sooner.
+  private runRound(round: 1 | 2) {
+    const todo = this.state!.searches
+      .filter((x) => x.round === round && (x.status === 'queued' || x.status === 'running'))
+      .sort((a, b) => (a.country === b.country ? 0 : a.country === 'US' ? -1 : 1))
+    return Promise.all(todo.map((item) => this.slot(() => this.runSearch(item))))
   }
 
   private async runSearch(item: Search) {

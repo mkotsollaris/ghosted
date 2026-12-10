@@ -37,6 +37,8 @@ export type Profile = {
   oneLiner: string
   category: string
   questions: string[]
+  /** What the homepage itself tells a search engine: its title and meta description. */
+  site?: { title: string; description: string }
 }
 
 // ── Names ───────────────────────────────────────────────────────────────────────────────────────────────────

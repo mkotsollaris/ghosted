@@ -36,13 +36,14 @@ export default {
     const url = new URL(req.url)
 
     if (url.pathname === '/api/sessions' && req.method === 'POST') {
-      const body = (await req.json().catch(() => ({}))) as { url?: string }
+      const body = (await req.json().catch(() => ({}))) as { url?: string; fresh?: boolean }
       const target = normalizeUrl(String(body.url ?? ''))
       if (!target) return json({ error: 'Paste a website address, like ramp.com.' }, 400)
 
       // The same site asked again within the hour opens the check already running (or done) for it: instant for the
       // second person, and no second bill.
-      const existing = await recentSession(env, target.toString(), 3600)
+      // ("Run it again live" on a finished check asks for a fresh one; the rate limit below still applies.)
+      const existing = body.fresh ? null : await recentSession(env, target.toString(), 3600)
       if (existing) return json({ id: existing, reused: true })
 
       const ip = req.headers.get('cf-connecting-ip') ?? 'unknown'

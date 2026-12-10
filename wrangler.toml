@@ -1,0 +1,39 @@
+# Shortlisted: one Worker serves the page and the API; a Durable Object runs each check; Workers AI reads the answers.
+# Everything that is kept (checks, answers, cache, limits, sign-in, the weekly schedule) lives in Supabase.
+name = "supabase-builder"
+main = "src/worker.ts"
+compatibility_date = "2026-04-01"
+compatibility_flags = ["nodejs_compat"]
+
+[observability]
+enabled = true
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+# Every page path (/, /s/<id>) is the one-page app; the API runs in the Worker.
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*"]
+
+[ai]
+binding = "AI"
+
+[[durable_objects.bindings]]
+name = "SESSIONS"
+class_name = "Session"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Session"]
+
+[vars]
+WEBFETCH_API = "https://api.webfetch.run"
+# Guards for a public page that spends money per search.
+SESSIONS_PER_IP_PER_HOUR = "6"
+SEARCHES_PER_DAY = "400"
+
+# Set with `wrangler secret put` (locally: .dev.vars; see .dev.vars.example). Nothing project-specific is committed.
+#   SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY  the project's API URL and public key (the browser gets these from /api/config)
+#   SUPABASE_SECRET_KEY                     the server key the Durable Object writes with
+#   RECHECK_SECRET                          shared with Supabase Vault; authorises the Monday re-check
+#   WEBFETCH_API_KEY                        the webfetch key the Google searches are billed to

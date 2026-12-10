@@ -134,7 +134,7 @@ export async function watchRecent(el) {
       .map((r) => {
         const running = r.phase !== 'done'
         const st = running ? 'checking now…' : r.answered ? `named in <em>${r.recommended ?? 0} of ${r.answered}</em>${r.rank ? ` · #${r.rank}` : ''}` : 'no AI answers'
-        return `<a class="ln ${running ? 'running' : ''}" href="/s/${esc(r.id)}"><b>${esc(r.company || r.domain)}</b><span class="dom">${esc(r.domain)} · ${esc(day(r.created_at))}</span><span class="st">${st}</span></a>`
+        return `<a class="ln ${running ? 'running' : ''}" href="/s/${esc(r.id)}"><img class="fav" src="https://www.google.com/s2/favicons?domain=${encodeURIComponent(r.domain)}&sz=64" alt="" loading="lazy"><b>${esc(r.company || r.domain)}</b><span class="dom">${esc(r.domain)} · ${esc(day(r.created_at))}</span><span class="st">${st}</span></a>`
       })
       .join('')
   }

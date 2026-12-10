@@ -1,6 +1,9 @@
 // Ghosted: the page. No framework: the check's rows come from Supabase (one read, then Realtime), are folded into
 // one snapshot, and every section is redrawn from it.
 
+import { createOrbit } from './orbit.js'
+import { createMascot } from './mascot.js'
+import { domainFor, iconHtml } from './brand.js'
 import { history, initSupabase, isTracked, latestCheck, onAuth, renderHistory, renderMine, setTracked, watchRecent, watchSession } from './supa.js'
 
 const $ = (id) => document.getElementById(id)
@@ -142,6 +145,9 @@ function subtitle(p) {
   return `${one} · ${cat}`
 }
 
+let orbit = null
+let mascot = null
+
 const PHASE = {
   reading: 'Reading the site…',
   asking: 'Asking Google what your buyers ask…',
@@ -200,10 +206,11 @@ function render(s) {
 
   renderPlan(s)
   renderBoard(r, p)
-  renderMap(r)
+  ;(orbit ??= createOrbit($('orbit'))).update(r, p)
+  ;(mascot ??= createMascot()).update(s)
   renderGap(r)
   renderQuestions(s)
-  renderSources(r)
+  renderSources(r, p)
   renderLive(s)
   moments(s)
 }
@@ -239,7 +246,12 @@ function renderBoard(r, p) {
     li.classList.toggle('you', !!b.you)
     li.querySelector('.n').textContent = String(b.you && i >= top.length ? r.rank : i + 1)
     li.querySelector('.bar i').style.width = `${Math.max(8, (b.mentions / max) * 100)}%`
-    li.querySelector('.bar b').textContent = b.name + (b.you ? ' (you)' : '')
+    const label = (i < 3 ? ['🥇 ', '🥈 ', '🥉 '][i] : '') + b.name + (b.you ? ' (you)' : '')
+    const lb = li.querySelector('.bar b')
+    if (lb.dataset.label !== label) {
+      lb.dataset.label = label
+      lb.innerHTML = iconHtml(b.name, domainFor(b.name, { you: !!b.you, profile: p, cited: r.sources.map((x) => x.domain) })) + esc(label)
+    }
     const c = li.querySelector('.c')
     if (c.textContent !== String(b.mentions)) {
       if (c.textContent) bumpIt(c)
@@ -253,6 +265,11 @@ function renderBoard(r, p) {
     li.innerHTML = `<span class="n">—</span><span>👻 ${esc(p.company)}: ghosted so far</span>`
     next.push(li)
   }
+  const lead = top[0]
+  const gapLine = old.get('__behind') ?? Object.assign(document.createElement('li'), { className: 'behind' })
+  gapLine.dataset.k = '__behind'
+  gapLine.textContent = !you ? `${lead.name} leads with ${lead.mentions}. You need to be named to get on the board.` : you === lead ? `You're #1. Next up is ${top[1]?.name ?? 'nobody'}${top[1] ? `, ${lead.mentions - top[1].mentions} behind` : ''}.` : `${lead.mentions - you.mentions} more mention${lead.mentions - you.mentions === 1 ? '' : 's'} and you tie ${lead.name} for #1.`
+  next.push(gapLine)
   el.replaceChildren(...next)
   for (const li of next) {
     const before = was.get(li.dataset.k)
@@ -285,7 +302,8 @@ function renderPlan(s) {
     return
   }
   $('plan').hidden = false
-  $('why').innerHTML = a.why.map((w) => `<li><b>${esc(w.title)}</b><span>${esc(w.evidence)}</span></li>`).join('')
+  const icons = ['🚫', '🔇', '👑', '📉', '🧭']
+  $('why').innerHTML = a.why.map((w, i) => `<li><i>${icons[i % icons.length]}</i><b>${esc(w.title)}</b><span>${esc(w.evidence)}</span></li>`).join('')
   $('actions').innerHTML = a.actions
     .map((x) => {
       let link = ''
@@ -297,9 +315,26 @@ function renderPlan(s) {
         } catch {}
         link = `<a href="${esc(x.target)}" target="_blank" rel="noopener">${esc(label)} ↗</a>`
       }
-      return `<li><div><b>${esc(x.title)}</b><p>${esc(x.detail)}</p>${link}</div></li>`
+      return `<li data-i="${esc(x.title)}"><button class="done-btn" aria-label="Mark done"></button><div><b>${esc(x.title)}</b><p>${esc(x.detail)}</p>${link}</div></li>`
     })
     .join('')
+  // A checklist you can work through; ticks are kept in this browser, per check.
+  const key = `done:${s.id}`
+  const done = new Set(JSON.parse(localStorage.getItem(key) || '[]'))
+  const paint = () => {
+    const items = [...$('actions').children]
+    items.forEach((li) => li.classList.toggle('done', done.has(li.dataset.i)))
+    const n = items.filter((li) => done.has(li.dataset.i)).length
+    $('plan-progress').innerHTML = `<span><i style="width:${(n / items.length) * 100}%"></i></span>${n === items.length ? '🎉 All done. Run it again in a week to see it move.' : `${n} of ${items.length} done`}`
+  }
+  $('actions').querySelectorAll('.done-btn').forEach((b) =>
+    (b.onclick = () => {
+      const k = b.parentElement.dataset.i
+      done.has(k) ? done.delete(k) : done.add(k)
+      localStorage.setItem(key, JSON.stringify([...done]))
+      paint()
+    }))
+  paint()
 }
 
 function renderGap(r) {
@@ -368,13 +403,29 @@ function isYou(name, p) {
   return k === keyOf(p.company) || (root.length >= 3 && k === keyOf(root))
 }
 
-function renderSources(r) {
+function renderSources(r, p) {
   const el = $('sources')
   if (!r || !r.sources.length) {
     el.innerHTML = '<li class="empty">Appears once Google answers.</li>'
     return
   }
-  el.innerHTML = r.sources.map((x) => `<li><span>${esc(x.domain)}</span><span class="c">${x.count}</span></li>`).join('')
+  // Who each site pushes: the competitors named in answers that cited it while leaving you out.
+  const pushes = new Map()
+  for (const g of r.gap) {
+    const set = pushes.get(g.domain) ?? new Set()
+    g.competitors.forEach((c) => set.add(c))
+    pushes.set(g.domain, set)
+  }
+  const mine = (p?.domain || '').replace(/^www\./, '')
+  const max = r.sources[0].count
+  el.innerHTML = r.sources
+    .map((x) => {
+      const own = mine && (x.domain === mine || x.domain.endsWith('.' + mine))
+      const who = [...(pushes.get(x.domain) ?? [])]
+      const tag = own ? '<em class="own">your site ✓</em>' : who.length ? `<em>pushes ${esc(who.slice(0, 2).join(', '))}${who.length > 2 ? ` +${who.length - 2}` : ''}</em>` : '<em class="n">neutral</em>'
+      return `<li class="${own ? 'own' : ''}"><img src="https://www.google.com/s2/favicons?domain=${encodeURIComponent(x.domain)}&sz=64" alt="" loading="lazy"><div><a href="https://${esc(x.domain)}" target="_blank" rel="noopener">${esc(x.domain)}</a>${tag}<span class="meter"><i style="width:${(x.count / max) * 100}%"></i></span></div><b>${x.count}</b></li>`
+    })
+    .join('')
 }
 
 // ── The wait: a guess to make, a clock, and every answer as it lands ─────────────────────────────────────────
@@ -609,14 +660,15 @@ function moments(s) {
     if (x.status === 'queued' || x.status === 'running' || (old && old !== 'queued' && old !== 'running')) continue
     if (x.answer?.brands?.some((b) => isYou(b, p))) {
       toast(`${FLAG[x.country] || ''} Not ghosted: Google named ${p.company}!`, `“${x.query}”`, 'you')
+      mascot?.react('named', { company: p.company })
       confetti()
     }
   }
   const lead = (rep) => rep?.brands?.find((b) => !b.you)
   const L = lead(r)
   const oldL = lead(was.report)
-  if (L && oldL && L.key !== oldL.key && !finished) toast(`${L.name} takes the lead`, `Named in ${L.mentions} answers so far`)
-  if (r?.rank && was.report?.rank && r.rank < was.report.rank && !finished) toast(`You moved up to #${r.rank}`, `Ahead of ${r.brands.length - r.rank} other companies`, 'you')
+  if (L && oldL && L.key !== oldL.key && !finished) { toast(`${L.name} takes the lead`, `Named in ${L.mentions} answers so far`); mascot?.react('leader', { name: L.name }) }
+  if (r?.rank && was.report?.rank && r.rank < was.report.rank && !finished) { toast(`You moved up to #${r.rank}`, `Ahead of ${r.brands.length - r.rank} other companies`, 'you'); mascot?.react('up', { rank: r.rank }) }
   if (s.phase === 'deeper' && was.phase === 'asking' && L) toast('Round 2: going deeper', `Asking Google about ${L.name} and its alternatives`)
   if (s.phase === 'advising' && was.phase !== 'advising') toast('All answers in', 'Writing your plan from them…')
   if (s.phase === 'done' && was.phase !== 'done') {
@@ -625,6 +677,7 @@ function moments(s) {
     void v.offsetWidth
     v.classList.add('reveal')
     if (r?.rank === 1) confetti()
+    mascot?.react('done', { report: r, company: p?.company })
     toast(`Done in ${fmt(Date.parse(s.finishedAt) - Date.parse(s.createdAt))}`, r?.answered ? `Named in ${r.recommended} of ${r.answered}. Your plan is below.` : 'Your results are below.', r?.rank === 1 ? 'you' : '')
   }
   if (r && was.report && r.recommended > was.report.recommended) {
@@ -662,125 +715,4 @@ function confetti() {
   setTimeout(() => box.remove(), 2200)
 }
 
-// ── The map: a small force layout, kept between snapshots so nodes glide instead of jumping ──────────────
-const nodes = new Map() // key → {x,y,vx,vy,name,mentions,you}
-let edges = []
-let running = false
-
-function renderMap(r) {
-  const canvas = $('map')
-  if (!r) return
-  const keep = new Set()
-  const top = r.brands.slice(0, 14)
-  const you = r.brands.find((b) => b.you)
-  if (you && !top.includes(you)) top.push(you)
-  for (const b of top) {
-    keep.add(b.key)
-    const n = nodes.get(b.key)
-    if (n) Object.assign(n, { name: b.name, mentions: b.mentions, you: b.you })
-    else nodes.set(b.key, { x: 320 + (Math.random() - 0.5) * 200, y: 210 + (Math.random() - 0.5) * 140, vx: 0, vy: 0, name: b.name, mentions: b.mentions, you: b.you })
-  }
-  for (const k of [...nodes.keys()]) if (!keep.has(k)) nodes.delete(k)
-  edges = r.edges.filter((e) => nodes.has(e.a) && nodes.has(e.b))
-  if (!running) {
-    running = true
-    let frames = 0
-    const step = () => {
-      frames++
-      simulate()
-      draw(canvas)
-      if (frames < 240) requestAnimationFrame(step)
-      else running = false
-    }
-    requestAnimationFrame(step)
-  }
-}
-
-function simulate() {
-  const W = 640, H = 420
-  const list = [...nodes.values()]
-  for (let i = 0; i < list.length; i++)
-    for (let j = i + 1; j < list.length; j++) {
-      const a = list[i], b = list[j]
-      let dx = a.x - b.x, dy = a.y - b.y
-      const d2 = Math.max(dx * dx + dy * dy, 100)
-      const f = 2600 / d2
-      const d = Math.sqrt(d2)
-      dx /= d; dy /= d
-      a.vx += dx * f; a.vy += dy * f
-      b.vx -= dx * f; b.vy -= dy * f
-    }
-  const maxW = Math.max(1, ...edges.map((e) => e.weight))
-  for (const e of edges) {
-    const a = nodes.get(e.a), b = nodes.get(e.b)
-    const dx = b.x - a.x, dy = b.y - a.y
-    const d = Math.sqrt(dx * dx + dy * dy) || 1
-    const want = 150 - 60 * (e.weight / maxW)
-    const f = (d - want) * 0.004 * (0.5 + e.weight / maxW)
-    a.vx += (dx / d) * f; a.vy += (dy / d) * f
-    b.vx -= (dx / d) * f; b.vy -= (dy / d) * f
-  }
-  for (const n of list) {
-    n.vx += (W / 2 - n.x) * 0.002
-    n.vy += (H / 2 - n.y) * 0.002
-    n.vx *= 0.82; n.vy *= 0.82
-    n.x = Math.min(W - 40, Math.max(40, n.x + n.vx))
-    n.y = Math.min(H - 30, Math.max(30, n.y + n.vy))
-  }
-}
-
-function radius(n, max) {
-  return 7 + 20 * Math.sqrt(n.mentions / max)
-}
-
 const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim()
-matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => draw($('map')))
-
-function draw(canvas) {
-  const dpr = window.devicePixelRatio || 1
-  if (canvas.width !== 640 * dpr) {
-    canvas.width = 640 * dpr
-    canvas.height = 420 * dpr
-  }
-  const ctx = canvas.getContext('2d')
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-  ctx.clearRect(0, 0, 640, 420)
-  const list = [...nodes.values()]
-  if (!list.length) {
-    ctx.fillStyle = css('--faint')
-    ctx.font = '14px ui-sans-serif, -apple-system, sans-serif'
-    ctx.textAlign = 'center'
-    ctx.fillText('The map draws itself as Google answers.', 320, 210)
-    return
-  }
-  const ink = css('--ink'), you = css('--you'), youInk = css('--you-ink'), halo = css('--sunk')
-  const maxW = Math.max(1, ...edges.map((e) => e.weight))
-  for (const e of edges) {
-    const a = nodes.get(e.a), b = nodes.get(e.b)
-    const touchesYou = a.you || b.you
-    ctx.globalAlpha = touchesYou ? 0.6 : 0.12 + 0.3 * (e.weight / maxW)
-    ctx.strokeStyle = touchesYou ? you : ink
-    ctx.lineWidth = 1 + 3 * (e.weight / maxW)
-    ctx.beginPath()
-    ctx.moveTo(a.x, a.y)
-    ctx.lineTo(b.x, b.y)
-    ctx.stroke()
-  }
-  ctx.globalAlpha = 1
-  const max = Math.max(1, ...list.map((n) => n.mentions))
-  for (const n of list.sort((a, b) => a.mentions - b.mentions)) {
-    const rad = radius(n, max)
-    ctx.beginPath()
-    ctx.arc(n.x, n.y, rad, 0, Math.PI * 2)
-    ctx.fillStyle = n.you ? you : ink
-    ctx.fill()
-    ctx.font = `${n.you ? 700 : 600} 12px ui-sans-serif, -apple-system, sans-serif`
-    ctx.textAlign = 'center'
-    ctx.lineWidth = 4
-    ctx.strokeStyle = halo
-    const label = n.name.length > 20 ? n.name.slice(0, 19) + '…' : n.name
-    ctx.strokeText(label, n.x, n.y + rad + 14)
-    ctx.fillStyle = n.you ? youInk : ink
-    ctx.fillText(label, n.x, n.y + rad + 14)
-  }
-}

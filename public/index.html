@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="color-scheme" content="light dark" />
+    <meta name="color-scheme" content="light" />
     <title>Ghosted — is AI ghosting your startup?</title>
     <meta name="description" content="When buyers ask Google's AI what to use, it names a few companies. Paste your startup's site: in a minute you'll know if AI is ghosting you, who it's seeing instead, and how to fix it." />
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><text x='16' y='26' font-size='26' text-anchor='middle'>👻</text></svg>" />
@@ -38,7 +38,7 @@
           <button type="submit">Check</button>
         </form>
         <p id="go-error" class="error" hidden></p>
-        <p class="try">Try <button class="chip" data-url="ramp.com">ramp.com</button> <button class="chip" data-url="wealthsimple.com">wealthsimple.com</button> <button class="chip" data-url="linear.app">linear.app</button></p>
+        <p class="try">Try <button class="chip" data-url="ramp.com"><img src="https://www.google.com/s2/favicons?domain=ramp.com&sz=64" alt="">ramp.com</button> <button class="chip" data-url="wealthsimple.com"><img src="https://www.google.com/s2/favicons?domain=wealthsimple.com&sz=64" alt="">wealthsimple.com</button> <button class="chip" data-url="linear.app"><img src="https://www.google.com/s2/favicons?domain=linear.app&sz=64" alt="">linear.app</button></p>
       </section>
       <section id="mine" class="mine" hidden>
         <h2>Your startups</h2>
@@ -74,6 +74,14 @@
         <p class="ticker" id="ticker" aria-live="polite"></p>
         <div class="progress wait" id="progress" aria-hidden="true"><span id="progress-bar"></span></div>
         <div class="count" id="count"><span id="count-l">&nbsp;</span><span id="count-r"></span></div>
+      </section>
+
+      <section class="orbit-wrap">
+        <div class="orbit-head">
+          <h2>Google's AI solar system</h2>
+          <p>The sun is Google's AI. The bigger and closer the planet, the more often it recommends that company. <span class="you-dot"></span> is you. Hover a planet to see who it's named with.</p>
+        </div>
+        <canvas id="orbit" role="img" aria-label="Companies orbiting Google's AI, closer the more often they were recommended"></canvas>
       </section>
 
       <section class="live" id="live" hidden>
@@ -114,16 +122,19 @@
       </section>
 
       <section class="panel plan" id="plan">
-        <div class="plan-col">
+        <div class="plan-head">
           <h2 id="why-title">Why Google's AI is ghosting you</h2>
           <p class="hint">Read from the answers and the pages Google cited.</p>
-          <ol class="why" id="why"></ol>
         </div>
-        <div class="plan-col">
-          <h2>How to get recommended</h2>
-          <p class="hint">AI answers are built from the pages Google cites. Change what they say, and the answer follows.</p>
-          <ol class="actions" id="actions"></ol>
+        <ol class="why" id="why"></ol>
+        <div class="plan-head steps-head">
+          <div>
+            <h2>How to get recommended</h2>
+            <p class="hint">AI answers are built from the pages Google cites. Change what they say, and the answer follows. Tick them off as you go.</p>
+          </div>
+          <div class="plan-progress" id="plan-progress"></div>
         </div>
+        <ol class="actions" id="actions"></ol>
       </section>
 
       <section class="grid2">
@@ -133,9 +144,9 @@
           <ol class="board" id="board"></ol>
         </div>
         <div class="panel">
-          <h2>Your market, as the AI sees it</h2>
-          <p class="hint">Bigger = named more. Linked = named in the same answer. <span class="you-dot"></span> is you.</p>
-          <canvas id="map" width="640" height="420" role="img" aria-label="Map of companies named together"></canvas>
+          <h2>Who shapes the story</h2>
+          <p class="hint">The sites Google's AI reads before it answers, and who they push. Get onto these.</p>
+          <ol class="sources" id="sources"></ol>
         </div>
       </section>
 
@@ -151,11 +162,6 @@
         <div class="questions" id="questions"></div>
       </section>
 
-      <section class="panel">
-        <h2>Who shapes the story</h2>
-        <p class="hint">The sites Google's AI cites most for your market.</p>
-        <ol class="sources" id="sources"></ol>
-      </section>
     </main>
 
     <div class="toasts" id="toasts" aria-live="polite"></div>

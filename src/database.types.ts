@@ -55,6 +55,37 @@ export type Database = {
         }
         Relationships: []
       }
+      report_runs: {
+        Row: {
+          created_at: string
+          domains: string[]
+          error: string | null
+          id: number
+          status: string
+          user_id: string
+          week: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          domains: string[]
+          error?: string | null
+          id?: never
+          status: string
+          user_id: string
+          week: string
+        }
+        Update: {
+          created_at?: string
+          domains?: string[]
+          error?: string | null
+          id?: never
+          status?: string
+          user_id?: string
+          week?: string
+        }
+        Relationships: []
+      }
       searches: {
         Row: {
           answer_text: string | null
@@ -190,18 +221,24 @@ export type Database = {
         Row: {
           created_at: string
           domain: string
+          unsubscribe_token: string
           user_id: string
+          weekly_email: boolean
         }
         ComputedFields: never
         Insert: {
           created_at?: string
           domain: string
+          unsubscribe_token?: string
           user_id?: string
+          weekly_email?: boolean
         }
         Update: {
           created_at?: string
           domain?: string
+          unsubscribe_token?: string
           user_id?: string
+          weekly_email?: boolean
         }
         Relationships: []
       }

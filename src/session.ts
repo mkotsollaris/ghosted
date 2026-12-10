@@ -25,7 +25,8 @@ export type State = {
 }
 
 const COUNTRIES: Country[] = ['US', 'CA']
-const PARALLEL = 6
+// Round 1 is ~10 searches: asking them in one wave halves the wait (a Google search is the slow part).
+const PARALLEL = 10
 const CACHE_SECONDS = 24 * 60 * 60
 
 export class Session {

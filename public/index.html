@@ -67,6 +67,25 @@
         <div class="count" id="count"><span id="count-l">&nbsp;</span><span id="count-r"></span></div>
       </section>
 
+      <section class="live" id="live" hidden>
+        <div class="panel guess" id="guess">
+          <h2>Your call</h2>
+          <p class="hint">Before Google finishes: how many of its answers will name <b id="guess-name">you</b>?</p>
+          <div class="guess-opts" id="guess-opts">
+            <button data-b="none">None</button>
+            <button data-b="low">Under half</button>
+            <button data-b="high">Half or more</button>
+            <button data-b="all">Nearly all</button>
+          </div>
+          <p class="guess-msg" id="guess-msg"></p>
+        </div>
+        <div class="panel feed-panel">
+          <div class="feed-head"><h2>Google, live</h2><span class="clock" id="clock"></span></div>
+          <p class="hint">Each AI answer as it lands. Bold: who it named.</p>
+          <ol class="feed" id="feed"></ol>
+        </div>
+      </section>
+
       <section class="panel hist" id="history" hidden>
         <div class="hist-head">
           <div><h2>Every check of this site</h2><p class="hint hist-delta"></p></div>
@@ -120,7 +139,7 @@
       </section>
     </main>
 
-    <footer class="foot">Answers captured live from Google with <a href="https://webfetch.run" rel="noopener">webfetch</a>. Every check is kept in <a href="https://supabase.com" rel="noopener">Supabase</a>.</footer>
+    <footer class="foot">Google's AI answers are provided by <a href="https://webfetch.run" rel="noopener">webfetch.run</a>, captured live. Every check is kept in <a href="https://supabase.com" rel="noopener">Supabase</a>.</footer>
     <script src="/app.js" type="module"></script>
   </body>
 </html>

@@ -127,7 +127,7 @@ function render(s) {
   const took = s.finishedAt ? ` in ${Math.max(1, Math.round((Date.parse(s.finishedAt) - Date.parse(s.createdAt)) / 1000))} s` : ''
   $('phase-text').textContent = s.phase === 'error' ? `Stopped: ${s.error || 'something failed'}` : s.phase === 'done' ? `Done — ${settled} searches${took}` : PHASE[s.phase]
   $('company').textContent = p?.company || host
-  $('oneliner').textContent = p ? [p.oneLiner, p.category].filter(Boolean).join(' · ') : s.url
+  $('oneliner').textContent = p ? [...new Set([p.oneLiner, p.category].filter(Boolean).map((t) => t.trim()))].filter((t, i, a) => !a.some((o, j) => j !== i && o.toLowerCase() === t.toLowerCase() && j < i)).join(' · ') : s.url
 
   // Verdict
   const total = s.searches.length
@@ -162,6 +162,7 @@ function render(s) {
   renderGap(r)
   renderQuestions(s)
   renderSources(r)
+  renderLive(s)
 }
 
 function renderBoard(r, p) {
@@ -293,6 +294,130 @@ function renderSources(r) {
     return
   }
   el.innerHTML = r.sources.map((x) => `<li><span>${esc(x.domain)}</span><span class="c">${x.count}</span></li>`).join('')
+}
+
+// ── The wait: a guess to make, a clock, and every answer as it lands ─────────────────────────────────────────
+const GUESS = { none: 'None', low: 'Under half', high: 'Half or more', all: 'Nearly all' }
+const bucketOf = (rec, answered) => (rec === 0 ? 'none' : rec / answered < 0.5 ? 'low' : rec / answered < 0.9 ? 'high' : 'all')
+let live = null // { id, startedAt, seen:Set, guess, timer }
+
+function renderLive(s) {
+  const finished = s.phase === 'done' || s.phase === 'error'
+  if (!live || live.id !== s.id) {
+    live = { id: s.id, seen: new Set(), guess: localStorage.getItem(`guess:${s.id}`), timer: null, startedAt: Date.parse(s.createdAt) }
+    // Opening a finished check later: nothing to wait for, so no guessing game either.
+    live.watching = !finished
+    wireGuess()
+  }
+  live.snap = s
+  $('live').hidden = !live.watching
+  if (!live.watching) return
+  if (s.profile) $('guess-name').textContent = s.profile.company
+  paintGuess()
+  if (finished) {
+    clearInterval(live.timer)
+    live.timer = null
+    $('clock').textContent = s.finishedAt ? `done in ${fmt(Date.parse(s.finishedAt) - live.startedAt)}` : ''
+  } else if (!live.timer) {
+    tick()
+    live.timer = setInterval(tick, 1000)
+  }
+  renderFeed(s)
+}
+
+function wireGuess() {
+  document.querySelectorAll('#guess-opts button').forEach((b) =>
+    (b.onclick = () => {
+      if (live.guess) return
+      live.guess = b.dataset.b
+      localStorage.setItem(`guess:${live.id}`, live.guess)
+      paintGuess()
+    }),
+  )
+}
+
+function paintGuess() {
+  const s = live.snap
+  const r = s.report
+  const done = s.phase === 'done' && r && r.answered > 0
+  document.querySelectorAll('#guess-opts button').forEach((b) => {
+    b.classList.toggle('on', b.dataset.b === live.guess)
+    b.disabled = !!live.guess || done
+  })
+  const msg = $('guess-msg')
+  if (!live.guess) {
+    msg.textContent = done ? '' : 'Pick one. We’ll tell you how close you were.'
+    return
+  }
+  if (!done) {
+    msg.innerHTML = `You said <b>${esc(GUESS[live.guess].toLowerCase())}</b>. Watch the answers come in…`
+    return
+  }
+  const actual = bucketOf(r.recommended, r.answered)
+  const order = ['none', 'low', 'high', 'all']
+  const diff = order.indexOf(actual) - order.indexOf(live.guess)
+  const verdict = diff === 0 ? 'Spot on.' : diff > 0 ? 'Better than you thought.' : 'Worse than you thought. The plan below is how to fix it.'
+  msg.innerHTML = `You said <b>${esc(GUESS[live.guess].toLowerCase())}</b>. It was <b>${r.recommended} of ${r.answered}</b>. ${verdict}`
+}
+
+const fmt = (ms) => {
+  const t = Math.max(0, Math.round(ms / 1000))
+  return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`
+}
+
+// Time left, from how long this check's own searches are taking (Google's speed varies by the hour).
+function eta(s) {
+  const timed = s.searches.filter((x) => x.status !== 'queued' && x.status !== 'running' && x.ms > 50).map((x) => x.ms).sort((a, b) => a - b)
+  const per = timed.length ? timed[Math.floor(timed.length / 2)] : 30000
+  const open = s.searches.filter((x) => x.status === 'queued' || x.status === 'running')
+  // The current wave ends about `per` after its oldest search started.
+  const started = open.filter((x) => x.status === 'running' && x.at).map((x) => Date.parse(x.at))
+  const thisRound = open.length ? Math.max(5000, per - (started.length ? Date.now() - Math.min(...started) : 0)) : 0
+  const later = { reading: 2 * per + 8000, asking: per + 8000, deeper: 8000, advising: 0 }[s.phase] ?? 0
+  return thisRound + later + (s.phase === 'advising' ? 6000 : 0)
+}
+
+function tick() {
+  const s = live.snap
+  const left = eta(s)
+  const elapsed = fmt(Date.now() - live.startedAt)
+  $('clock').textContent = left < 8000 ? `${elapsed} · almost there` : `${elapsed} · about ${left < 60000 ? `${Math.round(left / 5000) * 5} s` : `${Math.round(left / 60000)} min`} left`
+}
+
+const reEsc = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+// The opening of Google's answer, with every brand it named in bold, and you in your colour.
+function snippet(x, profile) {
+  let text = (x.answer?.text || '').replace(/\s+/g, ' ').trim()
+  if (text.length > 230) text = text.slice(0, 230).replace(/\s+\S*$/, '') + '…'
+  let html = esc(text)
+  const brands = [...(x.answer?.brands || [])].sort((a, b) => b.length - a.length)
+  for (const b of brands) {
+    const e = esc(b)
+    if (!e) continue
+    html = html.replace(new RegExp(`(?<![\\w>])${reEsc(e)}(?![\\w<])`, 'i'), (m) => `<b class="${isYou(b, profile) ? 'you' : ''}">${m}</b>`)
+  }
+  return html
+}
+
+function renderFeed(s) {
+  const settled = s.searches.filter((x) => x.status !== 'queued' && x.status !== 'running').sort((a, b) => Date.parse(b.at || 0) - Date.parse(a.at || 0))
+  const asking = s.searches.filter((x) => x.status === 'running').slice(0, 2)
+  const item = (x) => {
+    const isNew = !live.seen.has(x.id)
+    live.seen.add(x.id)
+    const named = x.answer?.brands?.length || 0
+    const you = x.answer && x.answer.brands.some((b) => isYou(b, s.profile))
+    let body, tag
+    if (x.status === 'blocked') (body = 'Google didn’t answer this time.'), (tag = 'no answer')
+    else if (x.status === 'failed') (body = x.note || 'Couldn’t ask.'), (tag = 'skipped')
+    else if (!x.answer?.present) (body = 'Google showed no AI answer for this one.'), (tag = 'no AI answer')
+    else (body = snippet(x, s.profile) || 'Answered.'), (tag = you ? 'named you' : named ? `named ${named}, not you` : 'named no one')
+    return `<li class="${isNew ? 'new' : ''}${you ? ' you' : ''}"><span class="fl">${FLAG[x.country] || ''}</span><div><div class="fq">“${esc(x.query)}”</div><div class="ft">${body}</div><span class="tag">${esc(tag)}</span></div></li>`
+  }
+  const askingHtml = asking.map((x) => `<li class="asking"><span class="fl">${FLAG[x.country] || ''}</span><div><div class="fq">Asking Google: “${esc(x.query)}”</div><span class="ft"></span></div></li>`)
+  const html = [...askingHtml, ...settled.slice(0, 6).map(item)].join('')
+  $('feed').innerHTML = html || `<li class="asking"><span class="fl">🔎</span><div><div class="fq">${s.phase === 'reading' ? 'Reading the site to work out what your buyers ask…' : 'Asking Google…'}</div><span class="ft"></span></div></li>`
 }
 
 // ── The map: a small force layout, kept between snapshots so nodes glide instead of jumping ──────────────

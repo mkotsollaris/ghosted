@@ -108,6 +108,7 @@ const toSearch = (r) => ({
   status: r.status,
   ms: r.ms,
   note: r.note,
+  at: r.updated_at,
   answer: r.status === 'done' ? { present: !!r.present, brands: r.brands ?? [], citations: r.citations ?? [], text: r.answer_text ?? '' } : undefined,
 })
 

@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Shortlisted — are you on the AI's shortlist?</title>
+    <meta name="description" content="When customers ask Google's AI what to buy, it names a few companies. Paste your startup's site and see if you're one of them, who is instead, and what to do about it." />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23111'/><path d='M9 16.5l4.5 4.5L23 11' stroke='%23ff5a36' stroke-width='3.5' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>" />
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <header class="top">
+      <a href="/" class="mark"><span class="tick" aria-hidden="true"></span>Shortlisted</a>
+      <div class="top-r">
+        <button id="share" class="ghost" hidden>Copy link</button>
+        <span id="auth" hidden>
+          <button id="signin-open" class="ghost">Sign in</button>
+          <span id="me" hidden><span id="me-email" class="me-email"></span><button id="signout" class="ghost">Sign out</button></span>
+        </span>
+      </div>
+    </header>
+    <form id="signin" class="signin" hidden>
+      <button type="button" id="signin-close" class="x" aria-label="Close">×</button>
+      <b>Sign in with a link</b>
+      <p id="signin-why"></p>
+      <div class="signin-row"><input id="signin-email" type="email" required placeholder="you@startup.com" autocomplete="email" /><button type="submit">Email me a link</button></div>
+      <p id="signin-msg" class="signin-msg"></p>
+    </form>
+
+    <main id="landing" hidden>
+      <section class="hero">
+        <p class="kicker">For founders</p>
+        <h1>Are you on the AI's shortlist?</h1>
+        <p class="lede">When your customers ask Google's AI what to buy, it names a few companies. Paste your startup's site. In about a minute you'll see if you're one of them, who is instead, and the pages that decide it.</p>
+        <form id="go" class="go">
+          <input id="url" name="url" type="text" inputmode="url" autocomplete="url" placeholder="yourstartup.com" aria-label="Your startup's website" required />
+          <button type="submit">Check</button>
+        </form>
+        <p id="go-error" class="error" hidden></p>
+        <p class="try">Try <button class="chip" data-url="ramp.com">ramp.com</button> <button class="chip" data-url="wealthsimple.com">wealthsimple.com</button> <button class="chip" data-url="linear.app">linear.app</button></p>
+      </section>
+      <section id="mine" class="mine" hidden>
+        <h2>Your startups</h2>
+        <p class="hint">Re-checked every Monday. Open one to see how it moved.</p>
+        <div class="mine-list"></div>
+      </section>
+      <ol class="how">
+        <li><b>We read your site</b> and work out what you sell and who buys it.</li>
+        <li><b>We ask Google</b> the questions your buyers ask, in the US and Canada, all at once.</li>
+        <li><b>We go deeper</b>: who Google lists as the leaders' alternatives, and how it compares them.</li>
+      </ol>
+    </main>
+
+    <main id="session" hidden>
+      <section class="who">
+        <p class="phase" id="phase"><span class="pulse" aria-hidden="true"></span><span id="phase-text">Reading the site…</span></p>
+        <h1 id="company">&nbsp;</h1>
+        <p class="lede" id="oneliner">&nbsp;</p>
+        <button id="track" class="track" hidden><span class="dot"></span><span id="track-text">Track weekly</span></button>
+      </section>
+
+      <section class="verdict" id="verdict">
+        <p class="big" id="verdict-big">Asking Google…</p>
+        <p class="sub" id="verdict-sub">&nbsp;</p>
+        <div class="progress wait" id="progress" aria-hidden="true"><span id="progress-bar"></span></div>
+        <div class="count" id="count"><span id="count-l">&nbsp;</span><span id="count-r"></span></div>
+      </section>
+
+      <section class="panel hist" id="history" hidden>
+        <div class="hist-head">
+          <div><h2>Every check of this site</h2><p class="hint hist-delta"></p></div>
+          <p class="hint">Answers that named you, per check. Saved in Supabase.</p>
+        </div>
+        <div class="hist-bars"></div>
+      </section>
+
+      <section class="panel plan" id="plan">
+        <div class="plan-col">
+          <h2 id="why-title">Why you're not on the shortlist</h2>
+          <p class="hint">Read from the answers and the pages Google cited.</p>
+          <ol class="why" id="why"></ol>
+        </div>
+        <div class="plan-col">
+          <h2>How to get recommended</h2>
+          <p class="hint">AI answers are built from the pages Google cites. Change what they say, and the answer follows.</p>
+          <ol class="actions" id="actions"></ol>
+        </div>
+      </section>
+
+      <section class="grid2">
+        <div class="panel">
+          <h2>Who Google's AI recommends</h2>
+          <p class="hint">Times each company was named across every answer.</p>
+          <ol class="board" id="board"></ol>
+        </div>
+        <div class="panel">
+          <h2>Your market, as the AI sees it</h2>
+          <p class="hint">Bigger = named more. Linked = named in the same answer. <span class="you-dot"></span> is you.</p>
+          <canvas id="map" width="640" height="420" role="img" aria-label="Map of companies named together"></canvas>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>Why them, not you</h2>
+        <p class="hint">Pages Google cited when it recommended your competitors and not you. Get on these, and you get on the shortlist.</p>
+        <ol class="gap" id="gap"></ol>
+      </section>
+
+      <section class="panel">
+        <h2>The questions</h2>
+        <p class="hint">What your buyers ask, put to Google's AI. Round two interrogates the leaders.</p>
+        <div class="questions" id="questions"></div>
+      </section>
+
+      <section class="panel">
+        <h2>Who shapes the story</h2>
+        <p class="hint">The sites Google's AI cites most for your market.</p>
+        <ol class="sources" id="sources"></ol>
+      </section>
+    </main>
+
+    <footer class="foot">Answers captured live from Google with <a href="https://webfetch.run" rel="noopener">webfetch</a>. Every check is kept in <a href="https://supabase.com" rel="noopener">Supabase</a>.</footer>
+    <script src="/app.js" type="module"></script>
+  </body>
+</html>

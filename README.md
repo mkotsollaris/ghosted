@@ -13,8 +13,15 @@ Results stream in live as each answer lands, so a check takes about a minute.
 
 ## Built with
 
-- **Cloudflare Workers.** The app and API run in one Worker. A Durable Object runs each check and streams progress over a WebSocket. Workers AI reads the answers, and KV caches them.
-- **Supabase.** Postgres keeps every check and every answer. Auth sends magic-link sign-in. Row-level security lets the browser read public results directly.
+- **[webfetch.run](https://webfetch.run)**, the provider for Google's AI answers. Each buyer question goes to Google
+  through webfetch's `ai_overview` format, which returns the AI answer and the pages it cited, live.
+- **Supabase**, where everything is kept and seen. Postgres holds every check and answer, the shared answer cache, and
+  the rate limits. Realtime streams a check to the page as each answer lands. Auth handles magic-link sign-in. Cron,
+  pg_net and Vault run the Monday re-check. Row-level security lets the browser read results directly.
+- **Cloudflare Workers**, where the work runs. One Worker serves the page and API. A Durable Object runs each check.
+  Workers AI reads the answers and writes the plan.
+
+See [CLAUDE.md](CLAUDE.md) for the architecture and how to run it.
 
 ## Status
 

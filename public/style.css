@@ -501,5 +501,3 @@ h2 { font-size: 19px; letter-spacing: -0.02em; margin: 0 0 4px; font-weight: 750
 
 /* Read-only archive: no way to start, track or sign in. */
 .readonly #go, .readonly #go-error, .readonly #auth, .readonly #signin, .readonly #mine, .readonly #track, .readonly #rerun { display: none !important; }
-.archive { margin: 22px 0 14px; max-width: 620px; padding: 14px 16px; border-radius: 14px; border: 1px dashed var(--you); background: var(--you-soft); font-size: 14.5px; line-height: 1.5; color: var(--muted); }
-.archive b { display: block; color: var(--ink); margin-bottom: 3px; }

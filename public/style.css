@@ -498,3 +498,8 @@ h2 { font-size: 19px; letter-spacing: -0.02em; margin: 0 0 4px; font-weight: 750
 .pk-chips img { width: 14px; height: 14px; border-radius: 3px; }
 .pk-chips i { font-style: normal; color: #8a887f; }
 @media (max-width: 760px) { .pick, .pick.left { left: 12px; right: 12px; width: auto; top: 80px; } }
+
+/* Read-only archive: no way to start, track or sign in. */
+.readonly #go, .readonly #go-error, .readonly #auth, .readonly #signin, .readonly #mine, .readonly #track, .readonly #rerun { display: none !important; }
+.archive { margin: 22px 0 14px; max-width: 620px; padding: 14px 16px; border-radius: 14px; border: 1px dashed var(--you); background: var(--you-soft); font-size: 14.5px; line-height: 1.5; color: var(--muted); }
+.archive b { display: block; color: var(--ink); margin-bottom: 3px; }

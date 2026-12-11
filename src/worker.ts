@@ -35,6 +35,13 @@ export default {
   async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(req.url)
 
+    // READ-ONLY ARCHIVE (since 2026-12-11, after the hackathon): every check already made stays browsable, nothing new
+    // starts. New checks and the Monday re-check are refused here, whatever the page or the cron sends.
+    const readOnly = env.READ_ONLY === '1'
+    if (readOnly && url.pathname === '/api/sessions' && req.method === 'POST')
+      return json({ error: 'Ghosted is a read-only archive now. Browse the checks that were made.' }, 410)
+    if (readOnly && url.pathname === '/api/recheck' && req.method === 'POST') return json({ started: 0, readOnly: true })
+
     if (url.pathname === '/api/sessions' && req.method === 'POST') {
       const body = (await req.json().catch(() => ({}))) as { url?: string; fresh?: boolean }
       const target = normalizeUrl(String(body.url ?? ''))
@@ -54,7 +61,7 @@ export default {
     }
 
     // The browser talks to Supabase directly (live updates, sign-in, tracking, history) with the public, RLS-bound key.
-    if (url.pathname === '/api/config') return json({ supabaseUrl: env.SUPABASE_URL, supabaseKey: env.SUPABASE_PUBLISHABLE_KEY })
+    if (url.pathname === '/api/config') return json({ supabaseUrl: env.SUPABASE_URL, supabaseKey: env.SUPABASE_PUBLISHABLE_KEY, readOnly })
 
     // Called by Supabase Cron (pg_net) every Monday with every tracked domain; the shared secret lives in Vault there.
     if (url.pathname === '/api/recheck' && req.method === 'POST') {

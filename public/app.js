@@ -7,6 +7,8 @@ import { domainFor, iconHtml } from './brand.js'
 import { history, initSupabase, isTracked, latestCheck, onAuth, renderHistory, renderMine, setTracked, watchRecent, watchSession } from './supa.js'
 
 const $ = (id) => document.getElementById(id)
+// A read-only archive since the hackathon ended (the class is on <html>; the Worker refuses new checks either way).
+const READ_ONLY = document.documentElement.classList.contains('readonly')
 let orbit = null
 let snapNow = null
 let picking = null
@@ -95,15 +97,15 @@ function showLanding() {
   onAuth(() => renderMine($('mine')))
   const form = $('go')
   const input = $('url')
-  input.focus()
+  if (!READ_ONLY) input.focus()
   // An example opens its latest finished check at once (it is already in Postgres); only a site nobody checked this
   // week starts a new one.
   document.querySelectorAll('.chip[data-url]').forEach((b) =>
     b.addEventListener('click', async () => {
       input.value = b.dataset.url
-      const id = await latestCheck(b.dataset.url, 7)
+      const id = await latestCheck(b.dataset.url, READ_ONLY ? 3650 : 7)
       if (id) location.href = `/s/${id}`
-      else form.requestSubmit()
+      else if (!READ_ONLY) form.requestSubmit()
     }),
   )
   watchRecent($('livenow'))
@@ -194,7 +196,7 @@ function openSession(id) {
         domain = new URL(snap.url).hostname.replace(/^www\./, '').toLowerCase()
       } catch {}
       if (domain) {
-        track.hidden = false
+        track.hidden = READ_ONLY
         isTracked(domain).then(paintTrack)
         // The last finished check of this site, if any: the number to beat while this one runs.
         history(domain).then((rows) => {
@@ -203,7 +205,7 @@ function openSession(id) {
         })
       }
     }
-    rerun.hidden = snap.phase !== 'done' && snap.phase !== 'error'
+    rerun.hidden = READ_ONLY || (snap.phase !== 'done' && snap.phase !== 'error')
     // A finished check is already in Postgres, so its place in the domain's history is there too.
     if (domain && snap.phase === 'done' && historyFor !== snap.id) {
       historyFor = snap.id

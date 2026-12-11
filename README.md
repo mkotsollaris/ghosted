@@ -1,5 +1,7 @@
 # 👻 Ghosted
 
+> **Read-only archive.** Ghosted was built at a hackathon on Dec 10, 2026. New checks, weekly re-checks and emails are switched off (`READ_ONLY` in `wrangler.toml`, and the cron jobs are unscheduled in `supabase/migrations/20261211120000_read_only_archive.sql`). Every check it ran is still browsable at the link below.
+
 **Is AI ghosting your startup?**
 
 **Try it: [ghosted.mkotsollari.workers.dev](https://ghosted.mkotsollari.workers.dev)**

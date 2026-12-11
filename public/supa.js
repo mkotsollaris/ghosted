@@ -32,7 +32,7 @@ async function connect() {
       renderAuth()
       listeners.forEach((fn) => fn(user))
     })
-    wireAuth()
+    if (!document.documentElement.classList.contains('readonly')) wireAuth()
     renderAuth()
     listeners.forEach((fn) => fn(user))
     return sb

@@ -28,6 +28,8 @@ new_sqlite_classes = ["Session"]
 
 [vars]
 WEBFETCH_API = "https://api.webfetch.run"
+# A read-only archive since the hackathon ended: browse every check, start none.
+READ_ONLY = "1"
 # Guards for a public page that spends money per search.
 SESSIONS_PER_IP_PER_HOUR = "6"
 SEARCHES_PER_DAY = "400"

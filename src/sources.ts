@@ -8,6 +8,7 @@ export type Env = {
   ASSETS: Fetcher
   WEBFETCH_API_KEY: string
   WEBFETCH_API: string
+  READ_ONLY?: string
   // Guards for a public page that spends money per search.
   SESSIONS_PER_IP_PER_HOUR: string
   SEARCHES_PER_DAY: string
